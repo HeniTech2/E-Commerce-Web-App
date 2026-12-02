@@ -2,7 +2,15 @@ import { useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ShopContext, currency } from "../context/ShopContext";
-import { HiOutlineTrash, HiOutlineShoppingBag } from "react-icons/hi";
+import {
+  HiOutlineTrash,
+  HiOutlineShoppingBag,
+  HiArrowRight,
+  HiChevronRight,
+} from "react-icons/hi";
+import { cldImage } from "../lib/cloudinary";
+
+const DELIVERY_FEE = 150;
 
 const Cart = () => {
   const { cartItems, updateQty, removeFromCart, cartTotal } = useContext(ShopContext);
@@ -13,54 +21,117 @@ const Cart = () => {
     toast.success(`${name} removed from cart`);
   };
 
+  const handleIncrease = (id, size, qty, stock) => {
+    if (stock !== undefined && stock !== null && qty + 1 > stock) {
+      toast.error(`Only ${stock} in stock`);
+      return;
+    }
+    updateQty(id, size, qty + 1);
+  };
+
   if (cartItems.length === 0) {
     return (
-      <div className="max-w-7xl mx-auto px-5 py-24 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-primaryLight flex items-center justify-center mx-auto mb-5">
-          <HiOutlineShoppingBag className="text-primary" size={28} />
+      <div className="mx-auto max-w-7xl px-5 py-24 text-center">
+        <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-primaryLight">
+          <HiOutlineShoppingBag className="text-primary" size={34} />
         </div>
-        <h1 className="font-display text-3xl font-bold mb-2">Your cart is empty</h1>
-        <p className="text-stone mb-6">Time to find something you'll love.</p>
-        <Link to="/shop" className="bg-primary text-white px-7 py-3.5 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors shadow-card">
-          Browse products
+        <h1 className="mb-2 font-display text-3xl font-semibold text-ink">Your cart is empty</h1>
+        <p className="mb-6 text-stone">Time to find something you'll love.</p>
+        <Link to="/shop" className="btn-rose">
+          Start Shopping <HiArrowRight />
         </Link>
       </div>
     );
   }
 
+  const itemCount = cartItems.reduce((sum, i) => sum + i.qty, 0);
+
   return (
-    <div className="max-w-7xl mx-auto px-5 md:px-8 py-12">
-      <h1 className="font-display text-4xl font-bold mb-10">Your cart</h1>
-      <div className="grid md:grid-cols-3 gap-12">
-        <div className="md:col-span-2 flex flex-col gap-4">
+    <div className="mx-auto max-w-7xl px-5 py-8 md:px-8 md:py-10">
+      <nav className="mb-4 flex items-center gap-1.5 text-xs text-stone" aria-label="Breadcrumb">
+        <Link to="/" className="hover:text-primary">Home</Link>
+        <HiChevronRight size={12} />
+        <span className="text-ink2">Cart</span>
+      </nav>
+
+      <h1 className="mb-8 font-display text-3xl font-medium text-ink md:text-4xl">
+        Your Cart{" "}
+        <span className="text-xl text-stone md:text-2xl">
+          ({itemCount} item{itemCount !== 1 ? "s" : ""})
+        </span>
+      </h1>
+
+      <div className="grid gap-8 lg:grid-cols-3 lg:gap-10">
+        {/* Items */}
+        <div className="flex flex-col gap-4 lg:col-span-2">
           {cartItems.map(({ id, size, qty, product: p }) => {
             const image = Array.isArray(p.image) ? p.image[0] : p.image;
             const pid = p.id || p._id;
             return (
-              <div key={`${id}-${size}`} className="flex gap-5 bg-white border border-border rounded-2xl p-4 shadow-card">
-                <img src={image} alt={p.name} className="w-24 h-28 object-cover rounded-xl" />
-                <div className="flex-1 flex flex-col justify-between">
-                  <div className="flex justify-between">
-                    <div>
-                      <Link to={`/product/${pid}`} className="font-display font-semibold hover:text-primary transition-colors">{p.name}</Link>
-                      <p className="text-xs text-stone uppercase tracking-wide mt-1">{p.category}</p>
-                      {size !== "default" && <p className="text-xs text-stone mt-0.5">Size: {size}</p>}
+              <div
+                key={`${id}-${size}`}
+                className="flex gap-4 rounded-2xl border border-border bg-white p-3 shadow-card md:gap-5 md:p-4"
+              >
+                <Link to={`/product/${pid}`} className="shrink-0">
+                  {image ? (
+                    <img
+                      src={cldImage(image, { w: 220, h: 275, crop: "fill" })}
+                      alt={p.name}
+                      loading="lazy"
+                      className="h-28 w-24 rounded-xl bg-blush object-cover md:h-32 md:w-28"
+                    />
+                  ) : (
+                    <div className="h-28 w-24 rounded-xl bg-blush md:h-32 md:w-28" />
+                  )}
+                </Link>
+
+                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                  <div className="flex justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/product/${pid}`}
+                        className="line-clamp-2 font-display font-semibold text-ink transition-colors hover:text-primary"
+                      >
+                        {p.name}
+                      </Link>
+                      <p className="mt-1 text-xs capitalize text-stone">
+                        {p.category}
+                        {size !== "default" && ` · Size ${size}`}
+                      </p>
+                      <p className="mt-1.5 text-sm font-bold text-primary">
+                        {currency} {p.price.toLocaleString()}
+                      </p>
                     </div>
                     <button
                       onClick={() => handleRemove(id, size, p.name)}
-                      className="text-stoneLight hover:text-danger transition-colors"
-                      aria-label="Remove"
+                      className="h-9 w-9 shrink-0 rounded-full text-stoneLight transition-colors hover:bg-blush hover:text-danger"
+                      aria-label={`Remove ${p.name}`}
                     >
-                      <HiOutlineTrash size={18} />
+                      <HiOutlineTrash size={18} className="mx-auto" />
                     </button>
                   </div>
+
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center border border-border rounded-lg overflow-hidden">
-                      <button onClick={() => updateQty(id, size, qty - 1)} className="px-3 py-1.5 hover:bg-surface transition-colors font-semibold text-sm">−</button>
-                      <span className="px-3 text-sm font-semibold">{qty}</span>
-                      <button onClick={() => updateQty(id, size, qty + 1)} className="px-3 py-1.5 hover:bg-surface transition-colors font-semibold text-sm">+</button>
+                    <div className="inline-flex items-center rounded-full border border-border bg-white">
+                      <button
+                        onClick={() => updateQty(id, size, qty - 1)}
+                        className="h-9 w-9 rounded-l-full text-base font-semibold text-ink2 transition-colors hover:bg-blush"
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+                      <span className="w-8 text-center text-sm font-semibold text-ink">{qty}</span>
+                      <button
+                        onClick={() => handleIncrease(id, size, qty, p.stock)}
+                        className="h-9 w-9 rounded-r-full text-base font-semibold text-ink2 transition-colors hover:bg-blush"
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
                     </div>
-                    <span className="font-mono font-semibold">{currency} {(p.price * qty).toLocaleString()}</span>
+                    <span className="font-semibold text-ink">
+                      {currency} {(p.price * qty).toLocaleString()}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -68,18 +139,39 @@ const Cart = () => {
           })}
         </div>
 
-        <div className="bg-white border border-border rounded-2xl p-6 shadow-card h-fit sticky top-24">
-          <h2 className="font-display text-lg font-bold mb-4">Order summary</h2>
-          <div className="space-y-2.5 text-sm">
-            <div className="flex justify-between"><span className="text-stone">Subtotal</span><span className="font-medium">{currency} {cartTotal.toLocaleString()}</span></div>
-            <div className="flex justify-between"><span className="text-stone">Delivery</span><span className="font-medium">{currency} 150</span></div>
-            <div className="flex justify-between border-t border-border pt-3 mt-1 font-bold text-base">
-              <span>Total</span><span>{currency} {(cartTotal + 150).toLocaleString()}</span>
+        {/* Summary */}
+        <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
+          <h2 className="mb-5 font-display text-xl font-semibold text-ink">Order Summary</h2>
+          <div className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-stone">Subtotal</span>
+              <span className="font-medium text-ink">
+                {currency} {cartTotal.toLocaleString()}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-stone">Delivery</span>
+              <span className="font-medium text-ink">
+                {currency} {DELIVERY_FEE}
+              </span>
+            </div>
+            <div className="mt-1 flex justify-between border-t border-border pt-4 text-base font-bold text-ink">
+              <span>Total</span>
+              <span className="text-primary">
+                {currency} {(cartTotal + DELIVERY_FEE).toLocaleString()}
+              </span>
             </div>
           </div>
-          <button onClick={() => navigate("/checkout")} className="mt-6 w-full bg-primary text-white py-3.5 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors">
-            Checkout
+
+          <button
+            onClick={() => navigate("/checkout")}
+            className="btn-rose mt-6 w-full !py-3.5 text-sm"
+          >
+            Proceed to Checkout <HiArrowRight />
           </button>
+          <Link to="/shop" className="btn-outline-rose mt-3 w-full !py-3.5 text-sm">
+            Continue Shopping
+          </Link>
         </div>
       </div>
     </div>

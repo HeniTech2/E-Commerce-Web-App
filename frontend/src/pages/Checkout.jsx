@@ -1,8 +1,18 @@
-import { useContext, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { HiCheck } from "react-icons/hi";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  HiCheck,
+  HiArrowRight,
+  HiArrowLeft,
+  HiOutlineTruck,
+  HiOutlineLockClosed,
+} from "react-icons/hi";
 import { ShopContext, currency, cbeBankDetails } from "../context/ShopContext";
 import { placeOrderCOD, placeOrderChapa, placeOrderCBE } from "../api";
+import { cldImage } from "../lib/cloudinary";
+
+const DELIVERY_FEE = 150;
+const STEPS = ["Shipping", "Payment", "Review"];
 
 const Checkout = () => {
   const { cartItems, cartTotal, clearCart, userId, paymentProviders, token } = useContext(ShopContext);
@@ -17,23 +27,43 @@ const Checkout = () => {
   const [cbeProofPreview, setCbeProofPreview] = useState("");
   const [copied, setCopied] = useState(false);
 
-  if (cartItems.length === 0) { navigate("/cart"); return null; }
+  // Set to true right before the cart is cleared after a successful order,
+  // so the "empty cart → /cart" redirect below doesn't fight the success page.
+  const orderDone = useRef(false);
+
+  useEffect(() => {
+    if (cartItems.length === 0 && !orderDone.current) navigate("/cart", { replace: true });
+  }, [cartItems.length, navigate]);
+
+  // Free the local preview file when it changes / page closes
+  useEffect(() => {
+    return () => {
+      if (cbeProofPreview) URL.revokeObjectURL(cbeProofPreview);
+    };
+  }, [cbeProofPreview]);
+
+  if (cartItems.length === 0) return null;
 
   // Not logged in at all
   if (!token) {
     return (
-      <div className="max-w-md mx-auto px-5 py-24 text-center">
-        <div className="bg-white border border-border rounded-2xl shadow-card p-10">
-          <h2 className="font-display text-2xl font-bold mb-3">Sign in to checkout</h2>
-          <p className="text-stone text-sm mb-6">You need to be signed in to place an order. Your cart will be saved.</p>
-          <a
-            href="/login"
-            className="inline-block bg-primary text-white px-8 py-3.5 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors"
-          >
+      <div className="mx-auto max-w-md px-5 py-24 text-center">
+        <div className="rounded-3xl border border-border bg-white p-10 shadow-card">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primaryLight text-primary">
+            <HiOutlineLockClosed size={26} />
+          </div>
+          <h2 className="mb-3 font-display text-2xl font-semibold text-ink">Sign in to checkout</h2>
+          <p className="mb-6 text-sm text-stone">
+            You need to be signed in to place an order. Your cart will be saved.
+          </p>
+          <Link to="/login" className="btn-rose">
             Sign in
-          </a>
-          <p className="text-stone text-xs mt-4">
-            No account? <a href="/login" className="text-primary underline">Create one — it's free</a>
+          </Link>
+          <p className="mt-4 text-xs text-stone">
+            No account?{" "}
+            <Link to="/login" className="font-medium text-primary underline">
+              Create one — it's free
+            </Link>
           </p>
         </div>
       </div>
@@ -43,24 +73,25 @@ const Checkout = () => {
   // Logged in as admin — admin accounts cannot place orders
   if (!userId) {
     return (
-      <div className="max-w-md mx-auto px-5 py-24 text-center">
-        <div className="bg-white border border-border rounded-2xl shadow-card p-10">
-          <h2 className="font-display text-2xl font-bold mb-3">Admin accounts can't place orders</h2>
-          <p className="text-stone text-sm mb-6">
-            You're currently logged in as an admin. To place an order, please log out and sign in with a customer account.
+      <div className="mx-auto max-w-md px-5 py-24 text-center">
+        <div className="rounded-3xl border border-border bg-white p-10 shadow-card">
+          <h2 className="mb-3 font-display text-2xl font-semibold text-ink">
+            Admin accounts can't place orders
+          </h2>
+          <p className="mb-6 text-sm text-stone">
+            You're currently logged in as an admin. To place an order, please log out and sign in
+            with a customer account.
           </p>
-          <a
-            href="/login"
-            className="inline-block bg-primary text-white px-8 py-3.5 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors"
-          >
+          <Link to="/login" className="btn-rose">
             Switch account
-          </a>
+          </Link>
         </div>
       </div>
     );
   }
 
   const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const total = cartTotal + DELIVERY_FEE;
 
   const handleCbeProofChange = (e) => {
     const file = e.target.files?.[0];
@@ -79,6 +110,21 @@ const Checkout = () => {
     }
   };
 
+  const goToPayment = () => {
+    if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
+      setError("Please fill in your name, phone and street address.");
+      return;
+    }
+    setError("");
+    setStep(2);
+  };
+
+  const finishOrder = (order) => {
+    orderDone.current = true;
+    clearCart();
+    navigate("/order-success", { state: { order } });
+  };
+
   const handleConfirm = async () => {
     setProcessing(true);
     setError("");
@@ -93,11 +139,12 @@ const Checkout = () => {
       }));
 
       const address = { name: form.name, phone: form.phone, street: form.address, city: form.city };
-      const amount = cartTotal + 150;
+      const amount = cartTotal + DELIVERY_FEE;
 
       if (method?.id === "chapa") {
         const data = await placeOrderChapa(userId, items, amount, address);
         if (data.success && data.checkout_url) {
+          orderDone.current = true;
           clearCart();
           window.location.href = data.checkout_url;
         } else {
@@ -124,16 +171,14 @@ const Checkout = () => {
 
         const data = await placeOrderCBE(formData);
         if (data.success) {
-          clearCart();
-          navigate("/order-success", { state: { order: data.order } });
+          finishOrder(data.order);
         } else {
           setError(data.message || "Failed to submit order for verification");
         }
       } else {
         const data = await placeOrderCOD(userId, items, amount, address);
         if (data.success) {
-          clearCart();
-          navigate("/order-success", { state: { order: data.order } });
+          finishOrder(data.order);
         } else {
           setError(data.message || "Failed to place order");
         }
@@ -145,112 +190,214 @@ const Checkout = () => {
     }
   };
 
-  const inputClass = "w-full border border-border bg-paper2 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
+  const label = "mb-1.5 block text-xs font-medium text-stone";
+  const card = "rounded-2xl border border-border bg-white p-5 shadow-card";
 
   return (
-    <div className="max-w-5xl mx-auto px-5 md:px-8 py-12">
-      <h1 className="font-display text-4xl font-bold mb-10">Checkout</h1>
+    <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
+      <h1 className="mb-8 font-display text-3xl font-medium text-ink md:text-4xl">Checkout</h1>
 
       {/* Steps */}
-      <div className="flex items-center gap-3 mb-10 text-sm">
-        {["Details", "Payment", "Confirm"].map((s, i) => (
-          <div key={s} className="flex items-center gap-3">
-            <span className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold ${
-              step === i + 1 ? "bg-primary text-white" : step > i + 1 ? "bg-success/10 text-success" : "bg-surface text-stoneLight"
-            }`}>
-              {step > i + 1 ? <HiCheck size={18} /> : i + 1}
-            </span>
-            <span className={step === i + 1 ? "text-ink font-medium" : "text-stone"}>{s}</span>
-            {i < 2 && <span className="w-8 h-px bg-border" />}
-          </div>
-        ))}
+      <div className="mb-10 flex items-center justify-center md:justify-start">
+        {STEPS.map((s, i) => {
+          const n = i + 1;
+          const active = step === n;
+          const done = step > n;
+          return (
+            <div key={s} className="flex items-center">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                    active
+                      ? "bg-primary text-white shadow-soft"
+                      : done
+                      ? "bg-primaryLight text-primary"
+                      : "border border-border bg-white text-stoneLight"
+                  }`}
+                >
+                  {done ? <HiCheck size={18} /> : n}
+                </span>
+                <span
+                  className={`text-sm ${
+                    active ? "font-semibold text-ink" : done ? "font-medium text-primary" : "text-stone"
+                  }`}
+                >
+                  {s}
+                </span>
+              </div>
+              {i < STEPS.length - 1 && (
+                <span className={`mx-3 h-px w-8 md:mx-4 md:w-16 ${step > n ? "bg-primary" : "bg-border"}`} />
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <div className="grid md:grid-cols-3 gap-12">
-        <div className="md:col-span-2">
-          {/* Step 1 */}
+      <div className="grid gap-8 lg:grid-cols-3 lg:gap-10">
+        <div className="lg:col-span-2">
+          {error && (
+            <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-danger">
+              {error}
+            </p>
+          )}
+
+          {/* Step 1 — Shipping */}
           {step === 1 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <input required value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" className={inputClass} />
-                <input required value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="Phone (09xx xxx xxx)" className={inputClass} />
+            <div className="space-y-6">
+              <div className={card}>
+                <h2 className="mb-4 font-display text-lg font-semibold text-ink">Shipping Address</h2>
+                <div className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={label} htmlFor="ck-name">Full name</label>
+                      <input id="ck-name" required value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" className="yuna-input" />
+                    </div>
+                    <div>
+                      <label className={label} htmlFor="ck-phone">Phone</label>
+                      <input id="ck-phone" required value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="09xx xxx xxx" className="yuna-input" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={label} htmlFor="ck-address">Street address / Kebele</label>
+                    <input id="ck-address" required value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Street address / Kebele" className="yuna-input" />
+                  </div>
+                  <div>
+                    <label className={label} htmlFor="ck-city">City</label>
+                    <input id="ck-city" required value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="City" className="yuna-input" />
+                  </div>
+                </div>
               </div>
-              <input required value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Street address / Kebele" className={inputClass} />
-              <input required value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="City" className={inputClass} />
-              <button
-                onClick={() => form.name && form.phone && form.address && setStep(2)}
-                className="bg-primary text-white px-8 py-3.5 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors"
-              >Continue to payment</button>
+
+              <div className={card}>
+                <h2 className="mb-4 font-display text-lg font-semibold text-ink">Shipping Method</h2>
+                <div className="flex items-center gap-3 rounded-xl border border-primary bg-primaryLight/60 p-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-primary">
+                    <HiOutlineTruck size={20} />
+                  </span>
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-ink">Standard Delivery</p>
+                    <p className="text-xs text-stone">2–5 days, Addis Ababa</p>
+                  </div>
+                  <span className="text-sm font-semibold text-ink">{currency} {DELIVERY_FEE}</span>
+                </div>
+              </div>
+
+              <div className="flex justify-between">
+                <Link to="/cart" className="flex items-center gap-1.5 self-center text-sm font-medium text-stone hover:text-primary">
+                  <HiArrowLeft /> Back
+                </Link>
+                <button onClick={goToPayment} className="btn-rose">
+                  Continue to Payment <HiArrowRight />
+                </button>
+              </div>
             </div>
           )}
 
-          {/* Step 2 */}
+          {/* Step 2 — Payment */}
           {step === 2 && (
             <div>
-              <p className="text-stone text-sm mb-4">Choose how you'd like to pay.</p>
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                {paymentProviders.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setMethod(p)}
-                    className={`text-left border rounded-xl p-4 transition-all ${method?.id === p.id ? "border-primary ring-2 ring-primary/20 bg-primaryLight" : "border-border bg-white hover:border-primary/40"}`}
-                  >
-                    <span className="font-display font-semibold text-base block" style={{ color: p.color }}>{p.name}</span>
-                    <span className="text-xs text-stone block mt-1 leading-relaxed">{p.note}</span>
-                    {p.id === "chapa" && (
-                      <span className="inline-block mt-2 text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-semibold">✓ Secure payment</span>
-                    )}
-                  </button>
-                ))}
+              <div className={card}>
+                <h2 className="mb-4 font-display text-lg font-semibold text-ink">Payment Method</h2>
+                <div className="space-y-3">
+                  {paymentProviders.map((p) => {
+                    const selected = method?.id === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setMethod(p)}
+                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-all ${
+                          selected
+                            ? "border-primary bg-primaryLight/60 ring-2 ring-primary/15"
+                            : "border-border bg-white hover:border-primary/40"
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                            selected ? "border-primary" : "border-border"
+                          }`}
+                        >
+                          {selected && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+                        </span>
+                        <span className="flex-1">
+                          <span className="block font-display text-base font-semibold" style={{ color: p.color }}>
+                            {p.name}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-stone">{p.note}</span>
+                          {p.id === "chapa" && (
+                            <span className="mt-2 inline-block rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-700">
+                              ✓ Secure payment
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex gap-3">
-                <button onClick={() => setStep(1)} className="border border-border rounded-xl px-6 py-3 font-semibold text-sm hover:bg-surface transition-colors">Back</button>
+
+              <div className="mt-6 flex justify-between">
+                <button onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm font-medium text-stone hover:text-primary">
+                  <HiArrowLeft /> Back
+                </button>
                 <button
                   onClick={() => method && setStep(3)}
                   disabled={!method}
-                  className="bg-primary text-white rounded-xl px-8 py-3 font-semibold text-sm hover:bg-primaryDark transition-colors disabled:opacity-40"
-                >Review order</button>
+                  className="btn-rose"
+                >
+                  Review Order <HiArrowRight />
+                </button>
               </div>
             </div>
           )}
 
-          {/* Step 3 */}
+          {/* Step 3 — Review */}
           {step === 3 && (
             <div>
-              {error && <p className="text-danger text-sm mb-4 bg-red-50 border border-red-200 rounded-xl px-4 py-2">{error}</p>}
-              <div className="border border-border bg-white rounded-xl p-5 mb-4 shadow-card">
-                <h3 className="font-display font-semibold mb-2">Deliver to</h3>
-                <p className="text-sm text-stone">{form.name} · {form.phone}</p>
+              <div className={`${card} mb-4`}>
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="font-display font-semibold text-ink">Deliver to</h3>
+                  <button onClick={() => setStep(1)} className="text-xs font-semibold text-primary hover:underline">
+                    Edit
+                  </button>
+                </div>
+                <p className="text-sm text-ink2">{form.name} · {form.phone}</p>
                 <p className="text-sm text-stone">{form.address}, {form.city}</p>
               </div>
-              <div className="border border-border bg-white rounded-xl p-5 mb-6 shadow-card">
-                <h3 className="font-display font-semibold mb-2">Payment</h3>
+
+              <div className={`${card} mb-6`}>
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="font-display font-semibold text-ink">Payment</h3>
+                  <button onClick={() => setStep(2)} className="text-xs font-semibold text-primary hover:underline">
+                    Edit
+                  </button>
+                </div>
                 <p className="text-sm font-medium" style={{ color: method?.color }}>{method?.name}</p>
                 {method?.id === "chapa" && (
-                  <p className="text-xs text-stone mt-1">You'll be redirected to Chapa's secure payment page.</p>
+                  <p className="mt-1 text-xs text-stone">You'll be redirected to Chapa's secure payment page.</p>
                 )}
 
                 {method?.id === "cbe" && (
                   <div className="mt-4 space-y-4">
-                    <div className="bg-primaryLight border border-primary/20 rounded-xl p-4">
-                      <p className="text-xs text-stone mb-3">
-                        Transfer <strong>{currency} {(cartTotal + 150).toLocaleString()}</strong> to this CBE account, then fill in the details below.
+                    <div className="rounded-xl border border-primary/20 bg-primaryLight/60 p-4">
+                      <p className="mb-3 text-xs text-ink2">
+                        Transfer <strong>{currency} {total.toLocaleString()}</strong> to this CBE account, then fill in the details below.
                       </p>
                       <div className="space-y-2 text-sm">
-                        <div className="flex justify-between items-center">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-stone">Bank</span>
-                          <span className="font-medium">{cbeBankDetails.bankName}</span>
+                          <span className="text-right font-medium text-ink">{cbeBankDetails.bankName}</span>
                         </div>
-                        <div className="flex justify-between items-center">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-stone">Account name</span>
-                          <span className="font-medium">{cbeBankDetails.accountName}</span>
+                          <span className="text-right font-medium text-ink">{cbeBankDetails.accountName}</span>
                         </div>
-                        <div className="flex justify-between items-center">
+                        <div className="flex items-center justify-between gap-3">
                           <span className="text-stone">Account number</span>
                           <button
                             type="button"
                             onClick={copyAccountNumber}
-                            className="font-mono font-semibold bg-white border border-border rounded-lg px-2.5 py-1 hover:border-primary/40 transition-colors"
+                            className="rounded-full border border-border bg-white px-3 py-1 font-mono font-semibold transition-colors hover:border-primary/50"
                             title="Click to copy"
                           >
                             {cbeBankDetails.accountNumber} {copied ? "✓" : "⧉"}
@@ -260,49 +407,57 @@ const Checkout = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-stone mb-1.5">CBE transaction ID</label>
+                      <label className={label} htmlFor="cbe-tx">CBE transaction ID</label>
                       <input
+                        id="cbe-tx"
                         value={cbeTxId}
                         onChange={(e) => setCbeTxId(e.target.value)}
                         placeholder="e.g. FT24183XXXXX"
-                        className={inputClass}
+                        className="yuna-input"
                       />
-                      <p className="text-[11px] text-stoneLight mt-1">Found in your CBE SMS receipt or the CBE Mobile / CBE Birr app.</p>
+                      <p className="mt-1 text-[11px] text-stoneLight">
+                        Found in your CBE SMS receipt or the CBE Mobile / CBE Birr app.
+                      </p>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-stone mb-1.5">Screenshot of the transfer</label>
+                      <label className={label} htmlFor="cbe-proof">Screenshot of the transfer</label>
                       <input
+                        id="cbe-proof"
                         type="file"
                         accept="image/*"
                         onChange={handleCbeProofChange}
-                        className="text-xs w-full border border-border bg-paper2 rounded-xl px-3 py-2.5 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-primary file:text-white file:text-xs file:font-semibold file:cursor-pointer cursor-pointer"
+                        className="w-full cursor-pointer rounded-xl border border-border bg-white px-3 py-2.5 text-xs file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-primary file:px-4 file:py-1.5 file:text-xs file:font-semibold file:text-white"
                       />
                       {cbeProofPreview && (
-                        <img src={cbeProofPreview} alt="Transfer screenshot preview" className="mt-3 max-h-48 rounded-xl border border-border object-contain" />
+                        <img
+                          src={cbeProofPreview}
+                          alt="Transfer screenshot preview"
+                          className="mt-3 max-h-48 rounded-xl border border-border object-contain"
+                        />
                       )}
                     </div>
 
-                    <p className="text-[11px] text-stone bg-surface rounded-lg px-3 py-2">
+                    <p className="rounded-lg bg-blush px-3 py-2 text-[11px] text-ink2">
                       Your order will show as <strong>Pending Verification</strong> until we confirm the transfer — usually within a few hours.
                     </p>
                   </div>
                 )}
               </div>
-              <div className="flex gap-3">
-                <button onClick={() => setStep(2)} className="border border-border rounded-xl px-6 py-3 font-semibold text-sm hover:bg-surface transition-colors">Back</button>
-                <button
-                  onClick={handleConfirm}
-                  disabled={processing}
-                  className="bg-primary text-white rounded-xl px-8 py-3 font-semibold text-sm hover:bg-primaryDark transition-colors disabled:opacity-60"
-                >
+
+              <div className="flex items-center justify-between gap-3">
+                <button onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm font-medium text-stone hover:text-primary">
+                  <HiArrowLeft /> Back
+                </button>
+                <button onClick={handleConfirm} disabled={processing} className="btn-rose">
                   {processing
                     ? "Processing…"
                     : method?.id === "chapa"
-                    ? `Pay ETB ${(cartTotal + 150).toLocaleString()} via Chapa`
+                    ? `Pay ETB ${total.toLocaleString()} via Chapa`
                     : method?.id === "cbe"
                     ? "Submit for verification"
-                    : `Confirm — ${currency} ${(cartTotal + 150).toLocaleString()}`}
+                    : `Confirm — ${currency} ${total.toLocaleString()}`}
+                  {!processing && <HiArrowRight />}
                 </button>
               </div>
             </div>
@@ -310,21 +465,49 @@ const Checkout = () => {
         </div>
 
         {/* Summary */}
-        <div className="bg-white border border-border rounded-2xl p-6 shadow-card h-fit sticky top-24">
-          <h2 className="font-display text-lg font-bold mb-4">Order summary</h2>
-          <div className="divide-y divide-border mb-4">
-            {cartItems.map(({ id, size, qty, product }) => (
-              <div key={`${id}-${size}`} className="flex justify-between py-2 text-sm">
-                <span>{product.name} × {qty}</span>
-                <span className="font-mono font-medium">{currency} {(product.price * qty).toLocaleString()}</span>
-              </div>
-            ))}
+        <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
+          <h2 className="mb-4 font-display text-xl font-semibold text-ink">Order Summary</h2>
+          <div className="mb-4 space-y-3 border-b border-border pb-4">
+            {cartItems.map(({ id, size, qty, product }) => {
+              const img = Array.isArray(product.image) ? product.image[0] : product.image;
+              return (
+                <div key={`${id}-${size}`} className="flex items-center gap-3 text-sm">
+                  {img ? (
+                    <img
+                      src={cldImage(img, { w: 100, h: 125, crop: "fill" })}
+                      alt=""
+                      loading="lazy"
+                      className="h-14 w-12 shrink-0 rounded-lg bg-blush object-cover"
+                    />
+                  ) : (
+                    <div className="h-14 w-12 shrink-0 rounded-lg bg-blush" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-1 font-medium text-ink">{product.name}</p>
+                    <p className="text-xs text-stone">
+                      Qty {qty}
+                      {size !== "default" && ` · ${size}`}
+                    </p>
+                  </div>
+                  <span className="font-medium text-ink">
+                    {currency} {(product.price * qty).toLocaleString()}
+                  </span>
+                </div>
+              );
+            })}
           </div>
           <div className="space-y-2.5 text-sm">
-            <div className="flex justify-between"><span className="text-stone">Subtotal</span><span>{currency} {cartTotal.toLocaleString()}</span></div>
-            <div className="flex justify-between"><span className="text-stone">Delivery</span><span>{currency} 150</span></div>
-            <div className="flex justify-between border-t border-border pt-3 font-bold text-base">
-              <span>Total</span><span>{currency} {(cartTotal + 150).toLocaleString()}</span>
+            <div className="flex justify-between">
+              <span className="text-stone">Subtotal</span>
+              <span className="text-ink">{currency} {cartTotal.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-stone">Delivery</span>
+              <span className="text-ink">{currency} {DELIVERY_FEE}</span>
+            </div>
+            <div className="flex justify-between border-t border-border pt-3 text-base font-bold text-ink">
+              <span>Total</span>
+              <span className="text-primary">{currency} {total.toLocaleString()}</span>
             </div>
           </div>
         </div>
