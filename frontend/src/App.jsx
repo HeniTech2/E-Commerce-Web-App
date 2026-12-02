@@ -35,6 +35,7 @@ import RequireAdmin from "./admin/components/RequireAdmin";
 import { StorefrontThemeProvider } from "./context/StorefrontThemeContext";
 import StorefrontBackground from "./components/StorefrontBackground";
 import ChatWidget from "./components/ChatWidget";
+import MobileTabBar from "./components/MobileTabBar";
 
 function App() {
   return (
@@ -74,7 +75,7 @@ function App() {
             <StorefrontBackground>
               <div className="min-h-screen flex flex-col font-body text-ink">
                 <Navbar />
-                <main className="flex-1">
+                <main className="flex-1 pb-16 md:pb-0">
                   <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/shop" element={<Shop />} />
@@ -94,6 +95,7 @@ function App() {
                 </main>
                 <Footer />
               </div>
+              <MobileTabBar />
               <ChatWidget />
             </StorefrontBackground>
           </StorefrontThemeProvider>

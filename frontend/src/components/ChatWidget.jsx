@@ -250,7 +250,7 @@ const ChatWidget = () => {
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div className="fixed bottom-20 right-5 z-50 md:bottom-5 flex flex-col items-end">
       {open && (
         <div className="mb-3 w-[92vw] max-w-sm h-[28rem] bg-paper border border-border rounded-2xl shadow-dropdown flex flex-col overflow-hidden">
           {/* Header */}
