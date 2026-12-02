@@ -1,20 +1,111 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600&family=Dancing+Script:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Dancing+Script:wght@500;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ── Yuna component classes (used across the storefront and admin) ── */
+@layer components {
+  .btn-rose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.5rem;
+    border-radius: 999px;
+    color: #ffffff;
+    font-weight: 600;
+    background: linear-gradient(135deg, #e07a9f 0%, #d6618a 100%);
+    box-shadow: 0 6px 16px -6px rgba(214, 97, 138, 0.55);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  }
+  .btn-rose:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+  .btn-rose:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn-outline-rose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.5rem;
+    border-radius: 999px;
+    color: #d6618a;
+    font-weight: 600;
+    background: #ffffff;
+    border: 1px solid #f4b6cb;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .btn-outline-rose:hover {
+    background: #fdeaf1;
+    border-color: #d6618a;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #d6618a;
+    background: #fdeaf1;
+  }
+  .yuna-input {
+    width: 100%;
+    padding: 0.65rem 0.9rem;
+    border-radius: 0.875rem;
+    color: #3b2430;
+    background: #ffffff;
+    border: 1px solid #f6d9e3;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .yuna-input::placeholder {
+    color: #c9a9b7;
+  }
+  .yuna-input:focus {
+    outline: none;
+    border-color: #d6618a;
+    box-shadow: 0 0 0 3px rgba(214, 97, 138, 0.15);
+  }
+  /* Admin building blocks */
+  .adm-card {
+    background: var(--admin-card-bg, #ffffff);
+    border: 1px solid #f6d9e3;
+    border-radius: 1.25rem;
+    box-shadow: 0 2px 10px -2px rgba(214, 97, 138, 0.1);
+  }
+  .adm-th {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #8a6f7b;
+  }
+  .adm-td {
+    padding: 0.8rem 1rem;
+    font-size: 0.85rem;
+    border-top: 1px solid #fbe9f0;
+  }
+}
+
 /* ── Admin theme CSS variables (defaults — overridden at runtime by ThemeContext) ── */
 :root {
-  --admin-primary: #c85a7c;
-  --admin-accent: #f2a9bd;
-  --admin-sidebar-bg: #4a3a45;
-  --admin-sidebar-text: #ffffff;
-  --admin-dash-bg: #fdf2f4;
+  --admin-primary: #d6618a;
+  --admin-accent: #f4b6cb;
+  --admin-sidebar-bg: #fff1f5;
+  --admin-sidebar-text: #4a2636;
+  --admin-dash-bg: #fff7fa;
   --admin-card-bg: #ffffff;
   --admin-font: Inter;
   --admin-font-size: 14px;
-  --admin-radius: 16px;
+  --admin-radius: 12px;
   --admin-bg-image: none;
 }
 
@@ -27,34 +118,25 @@ html {
 }
 
 body {
-  background-color: #fdf2f4;
-  background-image: linear-gradient(180deg, #fff8f9 0%, #fdf2f4 45%, #fbe4ea 100%);
+  background: linear-gradient(180deg, #fff7fa 0%, #fff1f5 100%);
   background-attachment: fixed;
-  color: #3b2a33;
+  color: #3b2430;
   font-family: "Inter", sans-serif;
 }
 
 .font-display {
   font-family: "Playfair Display", Georgia, serif;
 }
+.font-mono {
+  font-family: "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 .font-script {
   font-family: "Dancing Script", cursive;
 }
-.font-mono {
-  font-family: "JetBrains Mono", monospace;
-}
 
-/* ── Yuna headings: serif, slightly tight ── */
-h1,
-h2,
-h3 {
-  font-family: "Playfair Display", Georgia, serif;
-  letter-spacing: -0.01em;
-}
-
-/* ── Price / badges ── */
 .price-tag {
-  background: #c85a7c;
+  background: #d6618a;
   color: #ffffff;
   border-radius: 999px;
 }
@@ -66,13 +148,13 @@ h3 {
   border-radius: 50%;
 }
 .stock-in {
-  background: #4caf7a;
+  background: #16a34a;
 }
 .stock-low {
-  background: #e8a04c;
+  background: #d97706;
 }
 .stock-out {
-  background: #d9534f;
+  background: #dc2626;
 }
 
 .stamp {
@@ -90,135 +172,38 @@ h3 {
   background-image: none;
 }
 
-/* ── Cards ── */
 .card-hover {
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
 }
 .card-hover:hover {
-  transform: translateY(-3px);
-  box-shadow:
-    0 10px 24px -6px rgba(200, 90, 124, 0.18),
-    0 4px 8px -4px rgba(200, 90, 124, 0.1);
+  transform: translateY(-2px);
 }
 
 .yuna-card {
-  background: #ffffff;
-  border: 1px solid #f6dce3;
-  border-radius: 1.25rem;
-  box-shadow: 0 2px 8px 0 rgba(200, 90, 124, 0.06);
+  background: linear-gradient(180deg, #ffffff 0%, #fff7fa 100%);
+  border: 1px solid #f6d9e3;
+  border-radius: 1.5rem;
+  box-shadow: 0 2px 10px -2px rgba(214, 97, 138, 0.10);
+}
+.yuna-hero {
+  background: radial-gradient(1200px 500px at 85% 0%, #fbd3e1 0%, transparent 60%), linear-gradient(135deg, #fff1f5 0%, #fde3ec 100%);
 }
 
-.yuna-glass {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(246, 220, 227, 0.9);
-}
-
-/* ── Buttons ── */
-.btn-rose {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background: linear-gradient(135deg, #d4688a 0%, #c85a7c 100%);
-  color: #ffffff;
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 0.7rem 1.5rem;
-  box-shadow: 0 6px 16px -6px rgba(200, 90, 124, 0.5);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease,
-    filter 0.15s ease;
-}
-.btn-rose:hover {
-  filter: brightness(1.05);
-  transform: translateY(-1px);
-}
-.btn-rose:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btn-outline-rose {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background: #ffffff;
-  color: #c85a7c;
-  font-weight: 600;
-  border: 1px solid #f2a9bd;
-  border-radius: 999px;
-  padding: 0.7rem 1.5rem;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-}
-.btn-outline-rose:hover {
-  background: #fbe4ea;
-  border-color: #c85a7c;
-}
-
-/* ── Chips / pills ── */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0.2rem 0.7rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: #fbe4ea;
-  color: #c85a7c;
-}
-
-/* ── Inputs ── */
-.yuna-input {
-  width: 100%;
-  background: #ffffff;
-  border: 1px solid #f6dce3;
-  border-radius: 0.875rem;
-  padding: 0.65rem 0.9rem;
-  color: #3b2a33;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.yuna-input::placeholder {
-  color: #b9a5ae;
-}
-.yuna-input:focus {
-  outline: none;
-  border-color: #c85a7c;
-  box-shadow: 0 0 0 3px rgba(200, 90, 124, 0.15);
-}
-
-/* ── Scrollbar ── */
 ::-webkit-scrollbar {
   width: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #fdf2f4;
+  background: #fff1f5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #f2a9bd;
+  background: #f4b6cb;
   border-radius: 8px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #c85a7c;
-}
-
-::selection {
-  background: #f2a9bd;
-  color: #3b2a33;
 }
 
 :focus-visible {
-  outline: 2px solid #c85a7c;
+  outline: 2px solid #d6618a;
   outline-offset: 2px;
 }
 

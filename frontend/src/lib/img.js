@@ -1,24 +1,13 @@
-// Backwards-compatible image helpers.
-// Home.jsx and Product.jsx import { optimize, srcSet } from "../lib/img".
-// Both now run through Cloudinary (f_auto, q_auto, resized).
-// Non-Cloudinary URLs are returned unchanged.
+// Image helpers. Cloudinary URLs get resized/optimised; any other URL is returned unchanged.
+const isCloudinary = (url) => typeof url === "string" && url.includes("res.cloudinary.com") && url.includes("/upload/");
 
-import { cldImage, cldSrcSet, isCloudinary } from "./cloudinary";
-
-/**
- * optimize(url, 900) -> Cloudinary URL resized to max 900px wide,
- * best format and automatic quality.
- */
-export const optimize = (url, width) => {
-  if (!url) return "";
-  return cldImage(url, width ? { w: width, crop: "limit" } : {});
+export const optimize = (url, width = 600) => {
+  if (!url) return url;
+  if (!isCloudinary(url)) return url;
+  return url.replace("/upload/", `/upload/f_auto,q_auto,w_${width}/`);
 };
 
-/**
- * srcSet(url) or srcSet(url, [600, 900, 1400])
- * -> "url 600w, url 900w, ..." (undefined for non-Cloudinary URLs)
- */
-export const srcSet = (url, widths = [400, 800, 1200, 1600]) => {
+export const srcSet = (url, widths = [300, 600, 900]) => {
   if (!url || !isCloudinary(url)) return undefined;
-  return cldSrcSet(url, widths, { crop: "limit" });
+  return widths.map((w) => `${optimize(url, w)} ${w}w`).join(", ");
 };
