@@ -6,24 +6,54 @@ cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
 });
 
 const storage = new CloudinaryStorage({
     cloudinary: cloudinary,
     params: async (req, file) => {
         const isVideo = file.mimetype.startsWith("video/");
+
+        if (isVideo) {
+            return {
+                folder: "marqato/videos",
+                resource_type: "video",
+                allowed_formats: ["mp4", "mov", "avi", "webm", "mkv"],
+            };
+        }
+
         return {
             folder: "marqato",
-            resource_type: isVideo ? "video" : "image",
-            allowed_formats: isVideo
-                ? ["mp4", "mov", "avi", "webm", "mkv"]
-                : ["jpg", "jpeg", "png", "webp", "jfif"],
+            resource_type: "image",
+            allowed_formats: ["jpg", "jpeg", "png", "webp", "jfif"],
+            // Shrink big phone photos once, at upload time.
+            transformation: [
+                {
+                    width: 2000,
+                    height: 2000,
+                    crop: "limit",
+                    quality: "auto:good",
+                },
+            ],
         };
     },
 });
 
+const fileFilter = (req, file, cb) => {
+    const ok =
+        file.mimetype.startsWith("image/") ||
+        file.mimetype.startsWith("video/");
+
+    if (!ok) {
+        return cb(new Error("Only image and video files are allowed"));
+    }
+
+    cb(null, true);
+};
+
 const upload = multer({
     storage: storage,
+    fileFilter,
     limits: { fileSize: 100 * 1024 * 1024 },
 });
 
