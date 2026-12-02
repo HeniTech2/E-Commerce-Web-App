@@ -14,6 +14,7 @@ import { ShopContext, currency, stockStatus } from "../context/ShopContext";
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
 import ProductCard from "../components/ProductCard";
 import { cldImage } from "../lib/cloudinary";
+import { isCssColor, sortSizes } from "../lib/productMeta";
 
 const PRICE_MAX = 4500;
 const PAGE_SIZE = 12;
@@ -46,11 +47,14 @@ const Shop = () => {
   const [priceMax, setPriceMax] = useState(PRICE_MAX);
   const [minRating, setMinRating] = useState(0);
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [colorSel, setColorSel] = useState([]);
+  const [sizeSel, setSizeSel] = useState([]);
+  const [brandSel, setBrandSel] = useState([]);
   const [view, setView] = useState("grid");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Page resets automatically whenever any filter changes
-  const filterKey = JSON.stringify([activeCat, query, sort, priceMax, minRating, inStockOnly]);
+  const filterKey = JSON.stringify([activeCat, query, sort, priceMax, minRating, inStockOnly, colorSel, sizeSel, brandSel]);
   const [pageState, setPageState] = useState({ key: "", page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
   const setPage = (p) => {
@@ -65,11 +69,17 @@ const Shop = () => {
     list = list.filter((p) => p.price <= priceMax);
     if (minRating > 0) list = list.filter((p) => p.rating >= minRating);
     if (inStockOnly) list = list.filter((p) => (p.stock ?? 99) > 0);
+    if (colorSel.length)
+      list = list.filter((p) => (p.colors || []).some((c) => colorSel.includes(c.toLowerCase())));
+    if (sizeSel.length)
+      list = list.filter((p) => (p.sizes || []).some((z) => sizeSel.includes(String(z))));
+    if (brandSel.length)
+      list = list.filter((p) => p.brand && brandSel.includes(p.brand.toLowerCase()));
     if (sort === "low") list.sort((a, b) => a.price - b.price);
     if (sort === "high") list.sort((a, b) => b.price - a.price);
     if (sort === "rating") list.sort((a, b) => b.rating - a.rating);
     return list;
-  }, [products, activeCat, query, sort, priceMax, minRating, inStockOnly]);
+  }, [products, activeCat, query, sort, priceMax, minRating, inStockOnly, colorSel, sizeSel, brandSel]);
 
   const categoryCounts = useMemo(() => {
     const counts = {};
@@ -78,6 +88,26 @@ const Shop = () => {
     });
     return counts;
   }, [products]);
+
+  // Colour / size / brand options come from the products themselves
+  const filterOptions = useMemo(() => {
+    const colors = new Map();
+    const sizes = new Set();
+    const brands = new Map();
+    products.forEach((p) => {
+      (p.colors || []).forEach((c) => colors.set(c.toLowerCase(), c));
+      (p.sizes || []).forEach((z) => sizes.add(String(z)));
+      if (p.brand) brands.set(p.brand.toLowerCase(), p.brand);
+    });
+    return {
+      colors: [...colors.entries()],
+      sizes: sortSizes([...sizes]),
+      brands: [...brands.entries()].sort((a, b) => a[1].localeCompare(b[1])),
+    };
+  }, [products]);
+
+  const toggleIn = (setter, value) =>
+    setter((list) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]));
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -95,6 +125,9 @@ const Shop = () => {
     setPriceMax(PRICE_MAX);
     setMinRating(0);
     setInStockOnly(false);
+    setColorSel([]);
+    setSizeSel([]);
+    setBrandSel([]);
     setSort("default");
     if (activeCat) setCat("");
   };
@@ -103,7 +136,10 @@ const Shop = () => {
     (activeCat ? 1 : 0) +
     (priceMax < PRICE_MAX ? 1 : 0) +
     (minRating > 0 ? 1 : 0) +
-    (inStockOnly ? 1 : 0);
+    (inStockOnly ? 1 : 0) +
+    colorSel.length +
+    sizeSel.length +
+    brandSel.length;
 
   const activeCatLabel = categories.find((c) => c.id === activeCat)?.label;
   const bannerImage = t.shopBannerUrl || firstImage(products[2]) || firstImage(products[0]);
@@ -175,6 +211,92 @@ const Shop = () => {
           </span>
         </div>
       </div>
+
+      {filterOptions.colors.length > 0 && (
+        <div className="mb-6 border-t border-border pt-5">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Color</h3>
+          <div className="flex flex-wrap gap-2">
+            {filterOptions.colors.map(([key, label]) => {
+              const on = colorSel.includes(key);
+              return isCssColor(label) ? (
+                <button
+                  key={key}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={on}
+                  onClick={() => toggleIn(setColorSel, key)}
+                  className={`h-7 w-7 rounded-full border shadow-soft transition-all ${
+                    on ? "border-primary ring-2 ring-primary ring-offset-2" : "border-border"
+                  }`}
+                  style={{ backgroundColor: label }}
+                />
+              ) : (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleIn(setColorSel, key)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    on ? "border-primary bg-primaryLight text-primary" : "border-border bg-white text-ink2 hover:border-primary"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {filterOptions.sizes.length > 0 && (
+        <div className="mb-6 border-t border-border pt-5">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Size</h3>
+          <div className="flex flex-wrap gap-2">
+            {filterOptions.sizes.map((z) => {
+              const on = sizeSel.includes(z);
+              return (
+                <button
+                  key={z}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleIn(setSizeSel, z)}
+                  className={`min-w-[2.25rem] rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    on ? "border-primary bg-primaryLight text-primary" : "border-border bg-white text-ink2 hover:border-primary"
+                  }`}
+                >
+                  {z}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {filterOptions.brands.length > 0 && (
+        <div className="mb-6 border-t border-border pt-5">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Brand</h3>
+          <ul className="space-y-1">
+            {filterOptions.brands.map(([key, label]) => {
+              const on = brandSel.includes(key);
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    onClick={() => toggleIn(setBrandSel, key)}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${
+                      on ? "text-primary font-medium" : "text-ink2 hover:bg-blush"
+                    }`}
+                  >
+                    {checkbox(on)}
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       <div className="mb-6 border-t border-border pt-5">
         <h3 className="mb-3 text-sm font-semibold text-ink">Minimum rating</h3>
@@ -350,13 +472,31 @@ const Shop = () => {
                   <HiOutlineX className="cursor-pointer" size={14} onClick={() => setInStockOnly(false)} />
                 </span>
               )}
+              {colorSel.map((c) => (
+                <span key={`c-${c}`} className={`${chip} capitalize`}>
+                  {c}
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => toggleIn(setColorSel, c)} />
+                </span>
+              ))}
+              {sizeSel.map((z) => (
+                <span key={`s-${z}`} className={chip}>
+                  Size {z}
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => toggleIn(setSizeSel, z)} />
+                </span>
+              ))}
+              {brandSel.map((b) => (
+                <span key={`b-${b}`} className={`${chip} capitalize`}>
+                  {b}
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => toggleIn(setBrandSel, b)} />
+                </span>
+              ))}
             </div>
           )}
 
           {filtered.length === 0 ? (
             <div className="rounded-2xl border border-border bg-white py-20 text-center shadow-card">
               <p className="font-display text-lg font-semibold text-ink">No products match your filters</p>
-              <p className="mt-1 text-sm text-stone">Try adjusting price, rating, or category.</p>
+              <p className="mt-1 text-sm text-stone">Try adjusting price, colour, size, brand or category.</p>
               <button onClick={resetFilters} className="btn-rose mt-5 !py-2 text-sm">
                 Reset filters
               </button>

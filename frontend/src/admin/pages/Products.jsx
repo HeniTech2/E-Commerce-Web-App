@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { toast } from "sonner";
 import { ShopContext, currency } from "../../context/ShopContext";
 import { addProduct, updateProduct, removeProduct } from "../../api";
+import { parseCsv } from "../../lib/productMeta";
 import {
   HiOutlineTrash,
   HiOutlinePlus,
@@ -47,7 +48,10 @@ const emptyForm = {
   category: "habesha",
   subCategory: "",
   description: "",
-  sizes: "[]",
+  sizesText: "",
+  colorsText: "",
+  brand: "",
+  oldPrice: "",
   bestseller: false,
   stock: "99",
 };
@@ -96,7 +100,10 @@ const AdminProducts = () => {
       category: p.category,
       subCategory: p.subCategory || "",
       description: p.description || "",
-      sizes: JSON.stringify(p.sizes || []),
+      sizesText: (p.sizes || []).join(", "),
+      colorsText: (p.colors || []).join(", "),
+      brand: p.brand || "",
+      oldPrice: p.oldPrice ? String(p.oldPrice) : "",
       bestseller: p.bestseller || false,
       stock: String(p.stock ?? 99),
     });
@@ -146,7 +153,10 @@ const AdminProducts = () => {
       fd.append("price", form.price);
       fd.append("category", form.category);
       fd.append("subCategory", form.subCategory || form.category);
-      fd.append("sizes", form.sizes || "[]");
+      fd.append("sizes", JSON.stringify(parseCsv(form.sizesText)));
+      fd.append("colors", JSON.stringify(parseCsv(form.colorsText)));
+      fd.append("brand", form.brand || "");
+      fd.append("oldPrice", form.oldPrice || "");
       fd.append("bestseller", form.bestseller ? "true" : "false");
       fd.append("stock", form.stock || "99");
       if (images.image1) fd.append("image1", images.image1);
@@ -346,6 +356,38 @@ const AdminProducts = () => {
                   className={inputClass}
                 />
               </div>
+
+              {/* Old price + Brand */}
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="number"
+                  min="0"
+                  value={form.oldPrice}
+                  onChange={(e) => setForm({ ...form, oldPrice: e.target.value })}
+                  placeholder="Old price (optional, for % OFF)"
+                  className={inputClass}
+                />
+                <input
+                  value={form.brand}
+                  onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                  placeholder="Brand (optional)"
+                  className={inputClass}
+                />
+              </div>
+
+              {/* Sizes + Colours */}
+              <input
+                value={form.sizesText}
+                onChange={(e) => setForm({ ...form, sizesText: e.target.value })}
+                placeholder="Sizes, comma separated (e.g. S, M, L)"
+                className={inputClass}
+              />
+              <input
+                value={form.colorsText}
+                onChange={(e) => setForm({ ...form, colorsText: e.target.value })}
+                placeholder="Colours, comma separated (e.g. Pink, Blue, #C85A7C)"
+                className={inputClass}
+              />
 
               {/* Category */}
               <select

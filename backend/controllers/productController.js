@@ -6,6 +6,25 @@ const serializeProduct = (product) => ({
     date: Number(product.date),
 });
 
+// "[\"Pink\",\"Blue\"]" (JSON from the admin form) -> ["Pink", "Blue"]
+const parseList = (value) => {
+    if (!value) return [];
+    try {
+        const list = JSON.parse(value);
+        return Array.isArray(list)
+            ? list.map((v) => String(v).trim()).filter(Boolean)
+            : [];
+    } catch {
+        return [];
+    }
+};
+
+// Empty / invalid -> null (no discount shown)
+const parseOldPrice = (value) => {
+    const n = Number(value);
+    return value === "" || value === null || !Number.isFinite(n) || n <= 0 ? null : n;
+};
+
 
 
 const addProduct = async (req, res) => {
@@ -19,7 +38,10 @@ const addProduct = async (req, res) => {
             subCategory,
             sizes,
             bestseller,
-            stock
+            stock,
+            colors,
+            brand,
+            oldPrice
         } = req.body;
 
 
@@ -64,6 +86,12 @@ const addProduct = async (req, res) => {
                     bestseller === true,
 
                 sizes: JSON.parse(sizes),
+
+                colors: parseList(colors),
+
+                brand: (brand || "").trim(),
+
+                oldPrice: parseOldPrice(oldPrice),
 
                 image: imagesUrl,
 
@@ -115,6 +143,9 @@ const updateProduct = async (req, res) => {
             sizes,
             bestseller,
             stock,
+            colors,
+            brand,
+            oldPrice,
             clearVideo
         } = req.body;
 
@@ -145,6 +176,18 @@ const updateProduct = async (req, res) => {
 
         if (sizes !== undefined)
             data.sizes = JSON.parse(sizes);
+
+
+        if (colors !== undefined)
+            data.colors = parseList(colors);
+
+
+        if (brand !== undefined)
+            data.brand = String(brand).trim();
+
+
+        if (oldPrice !== undefined)
+            data.oldPrice = parseOldPrice(oldPrice);
 
 
         if (bestseller !== undefined)

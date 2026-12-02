@@ -32,6 +32,9 @@ model Product {
   stock       Int      @default(99)
   rating      Float    @default(0)
   reviews     Int      @default(0)
+  colors      String[] @default([])
+  brand       String   @default("")
+  oldPrice    Float?
   date        BigInt
 }
 

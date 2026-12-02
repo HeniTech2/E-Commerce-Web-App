@@ -1,7 +1,9 @@
+import { activeToken } from "./lib/tokens";
+
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export const api = async (path, options = {}) => {
-  const token = localStorage.getItem("marqato_token");
+  const token = activeToken();
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: {
       "Content-Type": "application/json",
@@ -29,14 +31,14 @@ export const fetchProducts = () => api("/api/product/list");
 export const addProduct = (formData) =>
   fetch(`${BASE_URL}/api/product/add`, {
     method: "POST",
-    headers: { token: localStorage.getItem("marqato_token") },
+    headers: { token: activeToken() },
     body: formData,
   }).then((r) => r.json());
 
 export const updateProduct = (formData) =>
   fetch(`${BASE_URL}/api/product/update`, {
     method: "POST",
-    headers: { token: localStorage.getItem("marqato_token") },
+    headers: { token: activeToken() },
     body: formData,
   }).then((r) => r.json());
 
@@ -64,7 +66,7 @@ export const placeOrderChapa = (userId, items, amount, address) =>
 export const placeOrderCBE = (formData) =>
   fetch(`${BASE_URL}/api/order/cbe`, {
     method: "POST",
-    headers: { token: localStorage.getItem("marqato_token") },
+    headers: { token: activeToken() },
     body: formData,
   }).then((r) => r.json());
 
@@ -169,7 +171,7 @@ export const saveAdminSetting = async (key, value) => {
 export const getAllUsers = () => api("/api/user/list");
 
 // ── Categories ───────────────────────────────────────────────────────────────
-const authHeader = () => ({ token: localStorage.getItem("marqato_token") });
+const authHeader = () => ({ token: activeToken() });
 
 export const fetchCategories = () => api("/api/category/list");
 export const fetchAllCategories = () => api("/api/category/all");

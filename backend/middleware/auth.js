@@ -12,6 +12,16 @@ const authUser = async (req, res, next) => {
 
     try {
         const token_decode = jwt.verify(token, process.env.JWT_SECRET);
+
+        // Admin tokens carry { role, email } and no id. They are not customer tokens.
+        if (!token_decode || typeof token_decode !== "object" || !token_decode.id) {
+            return res.json({
+                success: false,
+                message: "Please log in with a customer account to continue.",
+            });
+        }
+
+        req.body = req.body || {};
         req.body.userId = token_decode.id;
         next();
     } catch (error) {

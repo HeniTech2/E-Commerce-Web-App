@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { adminLogin } from "../../api";
 import { YunaFlower } from "../../components/YunaLogo";
+import { ADMIN_TOKEN_KEY } from "../../lib/tokens";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -16,7 +17,7 @@ const AdminLogin = () => {
     try {
       const data = await adminLogin(form.email, form.password);
       if (data.success) {
-        localStorage.setItem("marqato_token", data.token);
+        localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
         navigate("/admin");
       } else {
         setError(data.message || "Invalid credentials");

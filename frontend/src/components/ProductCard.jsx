@@ -8,6 +8,7 @@ import {
 } from "react-icons/hi";
 import { toast } from "sonner";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
+import { discountPercent } from "../lib/productMeta";
 import { cldImage, cldSrcSet } from "../lib/cloudinary";
 
 // Buttons are always visible on touch screens, and appear on hover on desktop.
@@ -90,6 +91,11 @@ const ProductCard = ({ product }) => {
               Bestseller
             </span>
           )}
+          {discountPercent(product) > 0 && !outOfStock && (
+            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-primary shadow-soft">
+              {discountPercent(product)}% OFF
+            </span>
+          )}
           {outOfStock && (
             <span className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white">
               Sold out
@@ -140,8 +146,15 @@ const ProductCard = ({ product }) => {
         )}
 
         <div className="mt-1.5 flex items-center justify-between gap-2">
-          <span className="text-[15px] font-bold text-primary">
-            {currency} {product.price.toLocaleString()}
+          <span className="flex items-baseline gap-1.5">
+            <span className="text-[15px] font-bold text-primary">
+              {currency} {product.price.toLocaleString()}
+            </span>
+            {discountPercent(product) > 0 && (
+              <span className="text-xs text-stone line-through">
+                {product.oldPrice.toLocaleString()}
+              </span>
+            )}
           </span>
           <span className="truncate text-xs capitalize text-stone">
             {product.category}

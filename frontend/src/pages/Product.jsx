@@ -20,6 +20,7 @@ import ProductCard from "../components/ProductCard";
 import ProductVideoSection from "../components/ProductVideoSection";
 import { cldImage, cldSrcSet } from "../lib/cloudinary";
 import ProductReviews from "../components/ProductReviews";
+import { discountPercent, isCssColor } from "../lib/productMeta";
 
 const arrowBtn =
   "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-card transition-opacity hover:bg-white md:flex [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
@@ -327,10 +328,26 @@ const ProductView = ({ id }) => {
             </div>
           )}
 
+          {product.brand && (
+            <p className="mt-3 text-sm text-stone">
+              Brand: <span className="font-medium text-ink2">{product.brand}</span>
+            </p>
+          )}
+
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
             <span className="text-3xl font-bold text-primary">
               {currency} {product.price.toLocaleString()}
             </span>
+            {discountPercent(product) > 0 && (
+              <>
+                <span className="text-lg text-stone line-through">
+                  {currency} {product.oldPrice.toLocaleString()}
+                </span>
+                <span className="rounded-full bg-primaryLight px-2.5 py-1 text-xs font-semibold text-primary">
+                  {discountPercent(product)}% OFF
+                </span>
+              </>
+            )}
             <span className={`flex items-center gap-1.5 text-sm font-medium ${stock.text}`}>
               <span className={`stock-dot ${stock.dot}`} />
               {stock.label}
@@ -370,6 +387,33 @@ const ProductView = ({ id }) => {
                     {s}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Colours (display only) */}
+          {product.colors?.length > 0 && (
+            <div className="mt-6">
+              <p className="mb-2 text-sm font-semibold text-ink">Available colours</p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {product.colors.map((c) =>
+                  isCssColor(c) ? (
+                    <span
+                      key={c}
+                      title={c}
+                      aria-label={c}
+                      className="h-8 w-8 rounded-full border border-border shadow-soft"
+                      style={{ backgroundColor: c }}
+                    />
+                  ) : (
+                    <span
+                      key={c}
+                      className="rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-ink2"
+                    >
+                      {c}
+                    </span>
+                  )
+                )}
               </div>
             </div>
           )}
