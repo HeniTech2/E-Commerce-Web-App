@@ -126,7 +126,7 @@ const Toggle = ({ value, onChange }) => (
 // ══════════════════════════════════════════════════════════════════════════════
 
 const LogoManager = () => {
-  const [brand, setBrand] = useState({ logoUrl: "", brandName: "Marqato", logoText: "MQ" });
+  const [brand, setBrand] = useState({ logoUrl: "", brandName: "Yuna", logoText: "Y" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -205,10 +205,10 @@ const LogoManager = () => {
               <img src={currentLogoDisplay} alt="logo" className="w-9 h-9 rounded-xl object-cover border border-slate-200" />
             ) : (
               <span className="w-9 h-9 rounded-xl text-white flex items-center justify-center font-bold text-xs shrink-0" style={{ background: "var(--admin-primary)" }}>
-                {form.logoText || "MQ"}
+                {form.logoText || "Y"}
               </span>
             )}
-            <span className="font-bold text-lg tracking-tight">{form.brandName || "Marqato"}</span>
+            <span className="font-bold text-lg tracking-tight">{form.brandName || "Yuna"}</span>
           </div>
         </div>
         <div className="space-y-5">
@@ -234,11 +234,11 @@ const LogoManager = () => {
           </div>
           <div>
             <label className="text-xs text-slate-500 mb-1 block font-medium">Badge text (fallback, 2–4 chars)</label>
-            <Input value={form.logoText} onChange={(v) => setForm((p) => ({ ...p, logoText: v }))} placeholder="MQ" className="max-w-xs" />
+            <Input value={form.logoText} onChange={(v) => setForm((p) => ({ ...p, logoText: v }))} placeholder="Y" className="max-w-xs" />
           </div>
           <div>
             <label className="text-xs text-slate-500 mb-1 block font-medium">Brand name</label>
-            <Input value={form.brandName} onChange={(v) => setForm((p) => ({ ...p, brandName: v }))} placeholder="Marqato" className="max-w-xs" />
+            <Input value={form.brandName} onChange={(v) => setForm((p) => ({ ...p, brandName: v }))} placeholder="Yuna" className="max-w-xs" />
           </div>
           <div className="flex gap-2 pt-2">
             <Btn variant="primary" onClick={save} disabled={saving}>

@@ -56,7 +56,7 @@ const chatWithAssistant = async (req, res) => {
             parts: [
                 {
                     text:
-                        "You are Selam, the friendly AI shopping assistant for Marqato, an Ethiopian e-commerce marketplace. " +
+                        "You are Selam, the friendly AI shopping assistant for Yuna, an Ethiopian e-commerce marketplace. " +
                         "You help customers find products, compare prices, check stock, and understand shipping, payment " +
                         "(Chapa, Cash on Delivery, CBE bank transfer) and order status questions. " +
                         "Always answer in the same language the customer writes in (English or Amharic). " +

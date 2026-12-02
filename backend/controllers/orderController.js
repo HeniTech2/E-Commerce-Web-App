@@ -202,7 +202,7 @@ const placeOrderChapa = async (req, res) => {
         callback_url: `${process.env.BASE_URL}/api/order/chapa/verify`,
         return_url: `${process.env.CLIENT_URL}/order-success?orderId=${newOrder.id}`,
         customization: {
-          title: "Marqato Payment",
+          title: "Yuna Payment",
           // Chapa only allows letters, numbers, hyphens, underscores, spaces, dots — no "#"
           description: `Order ${newOrder.id}`,
         },

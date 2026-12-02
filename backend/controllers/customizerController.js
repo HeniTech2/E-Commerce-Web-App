@@ -311,8 +311,8 @@ export const reorderSections = async (req, res) => {
 export const getBrand = async (req, res) => {
   try {
     const record = await prisma.siteContent.findUnique({ where: { key: "brand_settings" } });
-    if (!record) return res.json({ success: true, brand: { logoUrl: "", brandName: "Marqato", logoText: "MQ" } });
-    let brand = { logoUrl: "", brandName: "Marqato", logoText: "MQ" };
+    if (!record) return res.json({ success: true, brand: { logoUrl: "", brandName: "Yuna", logoText: "Y" } });
+    let brand = { logoUrl: "", brandName: "Yuna", logoText: "Y" };
     try { brand = { ...brand, ...JSON.parse(record.body || "{}") }; } catch (_) {}
     if (record.image) brand.logoUrl = record.image;
     res.json({ success: true, brand });
@@ -327,7 +327,7 @@ export const updateBrand = async (req, res) => {
     let logoUrl;
 
     const existing = await prisma.siteContent.findUnique({ where: { key: "brand_settings" } });
-    let currentBrand = { logoUrl: "", brandName: "Marqato", logoText: "MQ" };
+    let currentBrand = { logoUrl: "", brandName: "Yuna", logoText: "Y" };
     try { currentBrand = { ...currentBrand, ...JSON.parse(existing?.body || "{}") }; } catch (_) {}
     if (existing?.image) currentBrand.logoUrl = existing.image;
 
