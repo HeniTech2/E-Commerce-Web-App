@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { adminLogin } from "../../api";
+import { YunaFlower } from "../../components/YunaLogo";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const inputClass =
-    "w-full bg-ink2 border border-white/15 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-white placeholder:text-stoneLight";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,25 +29,46 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-ink flex items-center justify-center text-white">
-      <form onSubmit={handleSubmit} className="bg-ink2 border border-white/10 rounded-2xl shadow-dropdown p-8 w-full max-w-sm">
-        <span className="w-12 h-12 rounded-xl bg-primary text-white flex items-center justify-center font-display font-bold text-sm mb-6 mx-auto">MQ</span>
-        <h1 className="font-display text-2xl font-bold text-center mb-1">Marqato Admin</h1>
-        <p className="text-stoneLight text-xs text-center mb-6 uppercase tracking-wide">Restricted access</p>
-        {error && <p className="text-red-400 text-sm text-center mb-4 bg-red-900/20 border border-red-800/40 rounded-xl px-4 py-2">{error}</p>}
+    <div
+      className="flex min-h-screen items-center justify-center px-4"
+      style={{ background: "radial-gradient(900px 500px at 80% 0%, #fbd3e1 0%, transparent 60%), linear-gradient(135deg, #fff7fa 0%, #fde3ec 100%)" }}
+    >
+      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-3xl border border-border bg-white/90 p-8 shadow-dropdown backdrop-blur">
+        <div className="mb-6 flex flex-col items-center">
+          <YunaFlower size={52} />
+          <h1 className="mt-3 font-display text-3xl font-semibold text-ink">Yuna</h1>
+          <p className="mt-1 text-xs uppercase tracking-widest text-stone">Admin Panel</p>
+        </div>
+
+        {error && (
+          <p className="mb-4 rounded-xl border border-danger/20 bg-danger/10 px-4 py-2 text-center text-sm text-danger">{error}</p>
+        )}
+
         <div className="space-y-3">
           <input
-            required type="email" placeholder="Admin email" className={inputClass}
-            value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+            type="email"
+            required
+            autoComplete="username"
+            placeholder="Admin email"
+            className="yuna-input"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
           <input
-            required type="password" placeholder="Password" className={inputClass}
-            value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+            type="password"
+            required
+            autoComplete="current-password"
+            placeholder="Password"
+            className="yuna-input"
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
         </div>
-        <button disabled={loading} className="w-full mt-5 bg-primary text-white py-3 rounded-xl text-sm font-semibold hover:bg-primaryDark transition-colors disabled:opacity-60">
+
+        <button type="submit" disabled={loading} className="btn-rose mt-5 w-full">
           {loading ? "Signing in…" : "Sign in"}
         </button>
+        <p className="mt-4 text-center text-xs text-stone">Manage. Grow. Succeed.</p>
       </form>
     </div>
   );

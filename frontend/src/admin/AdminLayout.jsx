@@ -24,27 +24,21 @@ import {
   HiX,
 } from "react-icons/hi";
 import { useTheme } from "./context/ThemeContext";
-import { getAllOrders } from "../api";
+import { getAllOrders, getMessages } from "../api";
 import { cldImage } from "../lib/cloudinary";
-
-// The Yuna design shows pages that do not exist in the backend yet
-// (Categories, Customers, Payments, ...). They are shown greyed out with a
-// "Soon" tag so the menu matches the design without leading to broken pages.
-// Set to false to hide them completely.
-const SHOW_COMING_SOON = true;
 
 const NAV = [
   { to: "/admin", end: true, icon: HiOutlineViewGrid, label: "Dashboard" },
   { to: "/admin/products", icon: HiOutlineCube, label: "Products" },
-  { icon: HiOutlineCollection, label: "Categories", soon: true },
+  { to: "/admin/categories", icon: HiOutlineCollection, label: "Categories" },
   { to: "/admin/orders", icon: HiOutlineClipboardList, label: "Orders", badge: "orders" },
-  { icon: HiOutlineUsers, label: "Customers", soon: true },
-  { icon: HiOutlineCreditCard, label: "Payments", soon: true },
-  { icon: HiOutlineTag, label: "Coupons", soon: true },
-  { icon: HiOutlineChartBar, label: "Analytics", soon: true },
-  { icon: HiOutlineSpeakerphone, label: "Marketing", soon: true },
-  { icon: HiOutlineStar, label: "Reviews", soon: true },
-  { icon: HiOutlineChatAlt, label: "Messages", soon: true },
+  { to: "/admin/customers", icon: HiOutlineUsers, label: "Customers" },
+  { to: "/admin/payments", icon: HiOutlineCreditCard, label: "Payments" },
+  { to: "/admin/coupons", icon: HiOutlineTag, label: "Coupons" },
+  { to: "/admin/analytics", icon: HiOutlineChartBar, label: "Analytics" },
+  { to: "/admin/marketing", icon: HiOutlineSpeakerphone, label: "Marketing" },
+  { to: "/admin/reviews", icon: HiOutlineStar, label: "Reviews" },
+  { to: "/admin/messages", icon: HiOutlineChatAlt, label: "Messages", badge: "messages" },
   { to: "/admin/settings", icon: HiOutlineCog, label: "Settings" },
   { to: "/admin/customizer", icon: HiOutlineColorSwatch, label: "Customizer" },
 ];
@@ -73,6 +67,7 @@ const AdminLayout = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [pendingOrders, setPendingOrders] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const searchRef = useRef(null);
 
   // Orders waiting for the admin: freshly placed, or CBE transfers to verify.
@@ -85,6 +80,11 @@ const AdminLayout = () => {
           );
           setPendingOrders(waiting.length);
         }
+      })
+      .catch(() => {});
+    getMessages()
+      .then((data) => {
+        if (data?.success) setUnreadMessages(data.unread || 0);
       })
       .catch(() => {});
   }, [location.pathname]);
@@ -111,13 +111,13 @@ const AdminLayout = () => {
     e.preventDefault();
     const q = search.trim().toLowerCase();
     if (!q) return;
-    const hit = NAV.find((n) => n.to && n.label.toLowerCase().includes(q));
+    const hit = NAV.find((n) => n.label.toLowerCase().includes(q));
     if (hit) {
       navigate(hit.to);
       setSearch("");
       searchRef.current?.blur();
     } else {
-      toast.error("No admin page matches that. Try Products, Orders or Settings.");
+      toast.error("No admin page matches that. Try Products, Orders or Reviews.");
     }
   };
 
@@ -129,7 +129,7 @@ const AdminLayout = () => {
     }
   };
 
-  const items = NAV.filter((n) => SHOW_COMING_SOON || !n.soon);
+  const items = NAV;
   const brand = theme.brandName || "Yuna";
 
   const linkClass = ({ isActive }) =>
@@ -166,21 +166,9 @@ const AdminLayout = () => {
 
       {/* Nav */}
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-4 py-3">
-        {items.map(({ to, end, icon: Icon, label, soon, badge }) =>
-          soon ? (
-            <div
-              key={label}
-              className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium opacity-45"
-              style={idleStyle}
-              title="Coming soon"
-            >
-              <Icon size={19} />
-              <span className="flex-1">{label}</span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-stone">
-                Soon
-              </span>
-            </div>
-          ) : (
+        {items.map(({ to, end, icon: Icon, label, badge }) => {
+          const count = badge === "orders" ? pendingOrders : badge === "messages" ? unreadMessages : 0;
+          return (
             <NavLink
               key={to}
               to={to}
@@ -191,17 +179,17 @@ const AdminLayout = () => {
             >
               <Icon size={19} />
               <span className="flex-1">{label}</span>
-              {badge === "orders" && pendingOrders > 0 && (
+              {count > 0 && (
                 <span
                   className="flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white"
                   style={{ background: "var(--admin-primary)" }}
                 >
-                  {pendingOrders > 99 ? "99+" : pendingOrders}
+                  {count > 99 ? "99+" : count}
                 </span>
               )}
             </NavLink>
-          )
-        )}
+          );
+        })}
 
         <button
           onClick={() => {
@@ -289,28 +277,28 @@ const AdminLayout = () => {
               ref={searchRef}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Jump to a page…"
+              placeholder="Search anything…"
               className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-stoneLight"
             />
             <kbd className="ml-2 hidden rounded-md bg-blush px-1.5 py-0.5 text-[10px] font-semibold text-stone sm:block">
-              Ctrl K
+              ⌘K
             </kbd>
           </form>
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <button
-              onClick={() => navigate("/admin/orders")}
+              onClick={() => navigate(pendingOrders > 0 || unreadMessages === 0 ? "/admin/orders" : "/admin/messages")}
               className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border bg-white text-ink2 shadow-card transition-colors hover:text-primary"
-              aria-label="Orders waiting"
-              title="Orders waiting"
+              aria-label="Notifications"
+              title="Orders waiting and unread messages"
             >
               <HiOutlineBell size={20} />
-              {pendingOrders > 0 && (
+              {pendingOrders + unreadMessages > 0 && (
                 <span
                   className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
                   style={{ background: "var(--admin-primary)" }}
                 >
-                  {pendingOrders > 99 ? "99+" : pendingOrders}
+                  {pendingOrders + unreadMessages > 99 ? "99+" : pendingOrders + unreadMessages}
                 </span>
               )}
             </button>
