@@ -40,6 +40,7 @@ export default {
       },
       backgroundImage: {
         "blush-gradient": "linear-gradient(135deg, #FFF1F5 0%, #FBDDE7 60%, #F9C9D9 100%)",
+        "rose-gradient": "linear-gradient(135deg, #E07A9F 0%, #D6618A 100%)",
       },
       borderRadius: {
         xl: "1rem",

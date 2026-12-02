@@ -1,5 +1,6 @@
 import { useContext, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import {
   HiOutlineAdjustments,
   HiOutlineX,
@@ -14,7 +15,7 @@ import { ShopContext, currency, stockStatus } from "../context/ShopContext";
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
 import ProductCard from "../components/ProductCard";
 import { cldImage } from "../lib/cloudinary";
-import { isCssColor, sortSizes } from "../lib/productMeta";
+import { discountPercent, isCssColor, sortSizes } from "../lib/productMeta";
 
 const PRICE_MAX = 4500;
 const PAGE_SIZE = 12;
@@ -112,6 +113,8 @@ const Shop = () => {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const startItem = filtered.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
+  const endItem = Math.min(currentPage * PAGE_SIZE, filtered.length);
 
   const setCat = (cat) => {
     const next = new URLSearchParams(params);
@@ -369,7 +372,7 @@ const Shop = () => {
       <div className="flex gap-8">
         {/* Desktop sidebar */}
         <aside className="hidden w-64 shrink-0 lg:block">
-          <div className="sticky top-24 rounded-2xl border border-border bg-white p-5 shadow-card">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-card [scrollbar-width:thin]">
             {renderFilters()}
           </div>
         </aside>
@@ -394,7 +397,12 @@ const Shop = () => {
           {/* Toolbar */}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-stone">
-              {filtered.length} item{filtered.length !== 1 ? "s" : ""}
+              Showing{" "}
+              <span className="font-semibold text-ink">
+                {startItem}–{endItem}
+              </span>{" "}
+              of <span className="font-semibold text-ink">{filtered.length}</span> product
+              {filtered.length !== 1 ? "s" : ""}
             </p>
 
             <div className="flex items-center gap-2.5">
@@ -502,7 +510,7 @@ const Shop = () => {
               </button>
             </div>
           ) : view === "grid" ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-5 xl:grid-cols-4">
               {pageItems.map((p) => (
                 <ProductCard key={p.id || p._id} product={p} />
               ))}
@@ -510,41 +518,47 @@ const Shop = () => {
           ) : (
             <div className="flex flex-col gap-4">
               {pageItems.map((p) => {
+                const pid = p.id || p._id;
                 const stock = stockStatus(p.stock ?? 99);
                 const img = firstImage(p);
                 const out = (p.stock ?? 99) <= 0;
+                const discount = discountPercent(p);
                 return (
                   <div
-                    key={p.id || p._id}
-                    className="flex gap-4 rounded-2xl border border-border bg-white p-3 shadow-card"
+                    key={pid}
+                    className="flex gap-4 rounded-2xl border border-border bg-white p-3 shadow-card transition-all duration-200 hover:shadow-cardHover"
                   >
-                    <Link to={`/product/${p.id || p._id}`} className="shrink-0">
+                    <Link
+                      to={`/product/${pid}`}
+                      className="relative h-36 w-28 shrink-0 overflow-hidden rounded-xl bg-gradient-to-b from-blush to-blush2 sm:h-40 sm:w-32"
+                    >
                       {img && (
                         <img
-                          src={cldImage(img, { w: 200, h: 250, crop: "fill" })}
+                          src={cldImage(img, { w: 260, h: 325, crop: "fill" })}
                           alt={p.name}
                           loading="lazy"
-                          className="h-28 w-24 rounded-xl bg-blush object-cover"
+                          className="h-full w-full object-cover"
                         />
                       )}
-                    </Link>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <Link to={`/product/${p.id || p._id}`}>
-                            <h3 className="font-display font-semibold text-ink hover:text-primary">{p.name}</h3>
-                          </Link>
-                          <p className="mt-0.5 text-xs capitalize text-stone">{p.category}</p>
-                        </div>
-                        <span className="whitespace-nowrap text-sm font-bold text-primary">
-                          {currency} {p.price.toLocaleString()}
+                      {p.bestseller && (
+                        <span className="absolute left-1.5 top-1.5 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-white shadow-soft">
+                          Bestseller
                         </span>
-                      </div>
-                      <div className="mt-2 flex items-center gap-3 text-xs">
+                      )}
+                    </Link>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <Link to={`/product/${pid}`}>
+                        <h3 className="line-clamp-1 font-display text-base font-semibold text-ink transition-colors hover:text-primary">
+                          {p.name}
+                        </h3>
+                      </Link>
+                      <p className="mt-0.5 text-xs capitalize text-stone">{p.category}</p>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
                         {(p.rating > 0 || p.reviews > 0) && (
                           <div className="flex items-center gap-1 text-stone">
                             <HiStar className="text-warning" size={14} />
-                            <span className="font-medium text-ink">{p.rating}</span>
+                            <span className="font-semibold text-ink2">{Number(p.rating).toFixed(1)}</span>
                             <span>({p.reviews})</span>
                           </div>
                         )}
@@ -553,16 +567,34 @@ const Shop = () => {
                           {stock.label}
                         </div>
                       </div>
+
+                      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="text-base font-bold text-ink">
+                          {currency} {p.price.toLocaleString()}
+                        </span>
+                        {discount > 0 && (
+                          <>
+                            <span className="text-xs text-stone line-through">
+                              {Number(p.oldPrice).toLocaleString()}
+                            </span>
+                            <span className="rounded-full bg-primaryLight px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                              {discount}% OFF
+                            </span>
+                          </>
+                        )}
+                      </div>
+
                       <button
-                        onClick={() => !out && addToCart(p.id || p._id)}
+                        type="button"
+                        onClick={() => {
+                          if (out) return;
+                          addToCart(pid);
+                          toast.success("Added to cart");
+                        }}
                         disabled={out}
-                        className={`mt-3 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                          out
-                            ? "cursor-not-allowed bg-surface text-stoneLight"
-                            : "bg-primary text-white hover:bg-primaryDark"
-                        }`}
+                        className="mt-auto w-fit rounded-full bg-rose-gradient px-6 py-2 text-xs font-semibold text-white shadow-soft transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
                       >
-                        Add to cart
+                        {out ? "Sold Out" : "Add to Cart"}
                       </button>
                     </div>
                   </div>
