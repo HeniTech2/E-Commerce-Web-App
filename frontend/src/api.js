@@ -28,19 +28,27 @@ export const adminLogin = (email, password) =>
 // Products
 export const fetchProducts = () => api("/api/product/list");
 
+const parseJson = async (r) => {
+  try {
+    return await r.json();
+  } catch {
+    return { success: false, message: `Server error (${r.status})` };
+  }
+};
+
 export const addProduct = (formData) =>
   fetch(`${BASE_URL}/api/product/add`, {
     method: "POST",
     headers: { token: activeToken() },
     body: formData,
-  }).then((r) => r.json());
+  }).then(parseJson);
 
 export const updateProduct = (formData) =>
   fetch(`${BASE_URL}/api/product/update`, {
     method: "POST",
     headers: { token: activeToken() },
     body: formData,
-  }).then((r) => r.json());
+  }).then(parseJson);
 
 export const removeProduct = (id) =>
   api("/api/product/remove", { method: "POST", body: JSON.stringify({ id }) });

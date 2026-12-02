@@ -18,14 +18,14 @@ const storage = new CloudinaryStorage({
             return {
                 folder: "marqato/videos",
                 resource_type: "video",
-                allowed_formats: ["mp4", "mov", "avi", "webm", "mkv"],
+                allowed_formats: ["mp4", "mov", "avi", "webm", "mkv", "m4v", "3gp"],
             };
         }
 
         return {
             folder: "marqato",
             resource_type: "image",
-            allowed_formats: ["jpg", "jpeg", "png", "webp", "jfif"],
+            allowed_formats: ["jpg", "jpeg", "png", "webp", "jfif", "gif", "avif", "heic", "heif"],
             // Shrink big phone photos once, at upload time.
             transformation: [
                 {

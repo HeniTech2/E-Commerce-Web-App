@@ -223,11 +223,27 @@ app.get("/", (req, res) => {
 
 app.use((err, req, res, next) => {
 
-  console.error(err.stack);
+  console.error("Request error:", req.method, req.originalUrl, "\n", err.stack || err);
 
-  res.status(500).json({
+  // Multer / Cloudinary upload problems: tell the admin what really went wrong.
+  let message = err.message || "Internal server error";
+  let status = 500;
+
+  if (err.code === "LIMIT_FILE_SIZE") {
+    status = 413;
+    message = "File too large. Images/videos must be under 100MB.";
+  } else if (err.code === "LIMIT_UNEXPECTED_FILE") {
+    status = 400;
+    message = "Unexpected upload field. Use image1-4 and video only.";
+  } else if (err.http_code) {
+    // Cloudinary SDK error
+    status = err.http_code >= 400 && err.http_code < 600 ? err.http_code : 500;
+    message = "Image upload failed (Cloudinary): " + (err.message || "unknown error");
+  }
+
+  res.status(status).json({
     success: false,
-    message: "Internal server error",
+    message,
   });
 
 });

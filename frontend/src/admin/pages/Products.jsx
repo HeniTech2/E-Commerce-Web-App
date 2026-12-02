@@ -193,12 +193,17 @@ const AdminProducts = () => {
 
   const remove = async (id, name) => {
     if (!confirm(`Remove "${name}"?`)) return;
-    const data = await removeProduct(id);
-    if (data.success) {
-      toast.success("Product removed");
-      reloadProducts();
-    } else {
-      toast.error("Failed to remove product");
+    try {
+      const data = await removeProduct(id);
+      if (data.success) {
+        toast.success("Product removed");
+        reloadProducts();
+      } else {
+        toast.error(data.message || "Failed to remove product");
+      }
+    } catch (err) {
+      console.error("Remove error:", err);
+      toast.error("Could not connect to server. Check your connection.");
     }
   };
 
