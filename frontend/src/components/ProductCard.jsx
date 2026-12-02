@@ -3,16 +3,19 @@ import { Link } from "react-router-dom";
 import {
   HiHeart,
   HiOutlineHeart,
-  HiOutlineShoppingCart,
+  HiOutlineShoppingBag,
   HiStar,
 } from "react-icons/hi";
 import { toast } from "sonner";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
-import { optimize, srcSet } from "../lib/img";
+import { cldImage, cldSrcSet } from "../lib/cloudinary";
 
 // Buttons are always visible on touch screens, and appear on hover on desktop.
 const hoverReveal =
   "opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100";
+
+const formatCount = (n) =>
+  n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : `${n}`;
 
 const ProductCard = ({ product }) => {
   const { addToCart, toggleWishlist, isWishlisted, token } =
@@ -45,14 +48,19 @@ const ProductCard = ({ product }) => {
     toast.success(wishlisted ? "Removed from wishlist" : "Saved to wishlist");
   };
 
+  const imgSizes = "(min-width: 1024px) 25vw, 50vw";
+
   return (
-    <Link to={`/product/${pid}`} className="group block">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-surface">
+    <Link
+      to={`/product/${pid}`}
+      className="group block rounded-2xl bg-white border border-border p-2 shadow-card transition-all duration-200 hover:-translate-y-1 hover:shadow-cardHover"
+    >
+      <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-blush">
         {first && (
           <img
-            src={optimize(first, 600)}
-            srcSet={srcSet(first)}
-            sizes="(min-width: 1024px) 25vw, 50vw"
+            src={cldImage(first, { w: 500, h: 625, crop: "fill" })}
+            srcSet={cldSrcSet(first, [320, 500, 700], { h: undefined })}
+            sizes={imgSizes}
             alt={product.name}
             loading="lazy"
             className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 ${
@@ -64,9 +72,9 @@ const ProductCard = ({ product }) => {
         {/* Second photo appears on hover (desktop) */}
         {second && (
           <img
-            src={optimize(second, 600)}
-            srcSet={srcSet(second)}
-            sizes="(min-width: 1024px) 25vw, 50vw"
+            src={cldImage(second, { w: 500, h: 625, crop: "fill" })}
+            srcSet={cldSrcSet(second, [320, 500, 700])}
+            sizes={imgSizes}
             alt=""
             loading="lazy"
             className="absolute inset-0 hidden h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 [@media(hover:hover)]:block"
@@ -76,9 +84,9 @@ const ProductCard = ({ product }) => {
         {outOfStock && <div className="absolute inset-0 bg-white/50" />}
 
         {/* Badges (top-left) */}
-        <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+        <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
           {product.bestseller && (
-            <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-ink shadow-card">
+            <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-white shadow-soft">
               Bestseller
             </span>
           )}
@@ -94,11 +102,11 @@ const ProductCard = ({ product }) => {
           type="button"
           onClick={handleWishlist}
           aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
-          className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-card backdrop-blur transition-colors ${
-            wishlisted ? "text-rose-500" : "text-ink hover:text-rose-500"
+          className={`absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-card backdrop-blur transition-colors ${
+            wishlisted ? "text-primary" : "text-ink2 hover:text-primary"
           }`}
         >
-          {wishlisted ? <HiHeart size={18} /> : <HiOutlineHeart size={18} />}
+          {wishlisted ? <HiHeart size={17} /> : <HiOutlineHeart size={17} />}
         </button>
 
         {/* Quick add (bottom-right) */}
@@ -107,20 +115,32 @@ const ProductCard = ({ product }) => {
             type="button"
             onClick={handleQuickAdd}
             aria-label="Quick add to cart"
-            className={`absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink shadow-cardHover transition-all hover:bg-primary hover:text-white ${hoverReveal}`}
+            className={`absolute bottom-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white text-primary shadow-cardHover transition-all hover:bg-primary hover:text-white ${hoverReveal}`}
           >
-            <HiOutlineShoppingCart size={18} />
+            <HiOutlineShoppingBag size={18} />
           </button>
         )}
       </div>
 
-      <div className="pt-3">
-        <h3 className="font-display text-sm font-semibold leading-snug transition-colors group-hover:text-primary">
+      <div className="px-1.5 pb-1.5 pt-3">
+        <h3 className="font-display text-[15px] font-semibold leading-snug text-ink transition-colors group-hover:text-primary line-clamp-1">
           {product.name}
         </h3>
 
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="font-mono text-sm font-semibold">
+        {(product.rating > 0 || product.reviews > 0) && (
+          <div className="mt-1 flex items-center gap-1">
+            <HiStar className="text-warning" size={13} />
+            <span className="text-xs font-semibold text-ink2">
+              {product.rating?.toFixed(1)}
+            </span>
+            {product.reviews > 0 && (
+              <span className="text-xs text-stone">({formatCount(product.reviews)})</span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="text-[15px] font-bold text-primary">
             {currency} {product.price.toLocaleString()}
           </span>
           <span className="truncate text-xs capitalize text-stone">
@@ -130,18 +150,6 @@ const ProductCard = ({ product }) => {
 
         {lowStock && (
           <p className={`mt-1 text-xs font-medium ${stock.text}`}>{stock.label}</p>
-        )}
-
-        {(product.rating > 0 || product.reviews > 0) && (
-          <div className="mt-1.5 flex items-center gap-1">
-            <HiStar className="text-warning" size={13} />
-            <span className="text-xs font-medium text-ink">
-              {product.rating?.toFixed(1)}
-            </span>
-            {product.reviews > 0 && (
-              <span className="text-xs text-stone">({product.reviews})</span>
-            )}
-          </div>
         )}
       </div>
     </Link>

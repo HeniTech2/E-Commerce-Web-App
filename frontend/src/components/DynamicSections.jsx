@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cldImage, cldSrcSet, cldBgUrl, cldVideo, cldPoster } from "../lib/cloudinary";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -39,7 +40,11 @@ const DynamicSections = () => {
         const imgPos = section.imagePosition || "center";
 
         const bgStyle = section.bgImageUrl
-          ? { backgroundImage: `url('${section.bgImageUrl}')`, backgroundSize: "cover", backgroundPosition: "center" }
+          ? {
+              backgroundImage: `url('${cldBgUrl(section.bgImageUrl, 1920)}')`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }
           : section.bgColor
           ? { background: section.bgColor }
           : {};
@@ -52,6 +57,7 @@ const DynamicSections = () => {
         ].filter(Boolean);
 
         const hasImages = images.length > 0;
+        const single = images.length === 1;
 
         const gridCols =
           images.length === 1 ? "grid-cols-1"
@@ -59,13 +65,16 @@ const DynamicSections = () => {
           : images.length === 3 ? "grid-cols-3"
           : "grid-cols-2 md:grid-cols-4";
 
-        const imgMaxH = images.length === 1 ? "480px" : "300px";
+        const imgMaxH = single ? "480px" : "300px";
+        const imgWidths = single ? [640, 1000, 1400] : [320, 500, 800];
+        const imgSizes = single
+          ? "(min-width: 1280px) 1200px, 100vw"
+          : "(min-width: 1024px) 25vw, 50vw";
 
         // ── Video grid setup ──
         const videos = Array.isArray(section.videoUrls) ? section.videoUrls.filter(Boolean) : [];
         const hasVideos = videos.length > 0;
 
-        // Responsive column count based on how many videos are present (max 6)
         const videoGridCols =
           videos.length === 1 ? "grid-cols-1"
           : videos.length === 2 ? "grid-cols-1 sm:grid-cols-2"
@@ -73,6 +82,7 @@ const DynamicSections = () => {
           : "grid-cols-2 md:grid-cols-3";
 
         const videoMaxH = videos.length === 1 ? "480px" : "320px";
+        const videoW = videos.length === 1 ? 1280 : 800;
 
         return (
           <section key={section.id} style={bgStyle}>
@@ -85,12 +95,12 @@ const DynamicSections = () => {
                 <div className="flex" style={{ justifyContent: justify[textPos] }}>
                   <div className="max-w-2xl" style={{ textAlign: textAlign[textPos] }}>
                     {section.title && (
-                      <h2 className="font-display text-2xl md:text-3xl font-bold mb-3">
+                      <h2 className="font-display text-2xl md:text-4xl font-semibold text-ink mb-3">
                         {section.title}
                       </h2>
                     )}
                     {section.body && (
-                      <p className="text-base text-stoneLight whitespace-pre-line">
+                      <p className="text-base text-stone leading-relaxed whitespace-pre-line">
                         {section.body}
                       </p>
                     )}
@@ -108,9 +118,12 @@ const DynamicSections = () => {
                     {images.map((url, i) => (
                       <img
                         key={i}
-                        src={url}
+                        src={cldImage(url, { w: imgWidths[imgWidths.length - 1], crop: "limit" })}
+                        srcSet={cldSrcSet(url, imgWidths, { crop: "limit" })}
+                        sizes={imgSizes}
                         alt={section.title ? `${section.title} ${i + 1}` : `Image ${i + 1}`}
-                        className="rounded-2xl w-full object-cover"
+                        loading="lazy"
+                        className="rounded-2xl w-full object-cover border border-border shadow-card"
                         style={{ maxHeight: imgMaxH }}
                       />
                     ))}
@@ -118,16 +131,16 @@ const DynamicSections = () => {
                 </div>
               )}
 
-              {/* VIDEO GRID — up to 6 videos */}
+              {/* VIDEO GRID — up to 6 videos, nothing downloads until played */}
               {section.type === "video" && hasVideos && (
                 <div className="flex flex-col items-center gap-6">
                   {section.title && (
-                    <h2 className="font-display text-2xl md:text-3xl font-bold text-center">
+                    <h2 className="font-display text-2xl md:text-4xl font-semibold text-ink text-center">
                       {section.title}
                     </h2>
                   )}
                   {section.body && (
-                    <p className="text-base text-stoneLight text-center max-w-2xl whitespace-pre-line">
+                    <p className="text-base text-stone text-center max-w-2xl leading-relaxed whitespace-pre-line">
                       {section.body}
                     </p>
                   )}
@@ -135,10 +148,12 @@ const DynamicSections = () => {
                     {videos.map((url, i) => (
                       <video
                         key={i}
-                        src={url}
+                        src={cldVideo(url, { w: videoW })}
+                        poster={cldPoster(url, { w: videoW })}
                         controls
                         playsInline
-                        className="w-full rounded-2xl border border-border shadow-card object-cover"
+                        preload="none"
+                        className="w-full rounded-2xl border border-border shadow-card object-cover bg-blush"
                         style={{ maxHeight: videoMaxH }}
                       />
                     ))}
