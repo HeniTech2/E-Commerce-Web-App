@@ -18,11 +18,9 @@ import {
   HiOutlineCurrencyDollar,
   HiOutlineShoppingCart,
   HiOutlineUsers,
-  HiOutlineReceiptTax,
+  HiOutlineChartBar,
   HiOutlineCube,
   HiOutlineClipboardList,
-  HiOutlineColorSwatch,
-  HiOutlineCog,
   HiOutlineExclamation,
   HiOutlineCalendar,
   HiArrowUp,
@@ -30,7 +28,7 @@ import {
   HiArrowRight,
 } from "react-icons/hi";
 import { ShopContext, currency } from "../../context/ShopContext";
-import { getAllOrders } from "../../api";
+import { getAllOrders, getAllUsers } from "../../api";
 import { cldImage } from "../../lib/cloudinary";
 import { useTheme } from "../context/ThemeContext";
 
@@ -104,8 +102,11 @@ const ViewAll = ({ to }) => (
   </Link>
 );
 
-const StatCard = ({ icon: Icon, label, value, delta }) => (
-  <div className="flex items-center gap-4 rounded-3xl border border-border bg-white p-4 shadow-card sm:p-5">
+const StatCard = ({ icon: Icon, label, value, delta, hint }) => (
+  <div
+    title={hint}
+    className="flex items-center gap-4 rounded-3xl border border-border bg-white p-4 shadow-card sm:p-5"
+  >
     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primaryLight text-primary">
       <Icon size={26} />
     </div>
@@ -124,18 +125,23 @@ const tooltipStyle = {
   boxShadow: "0 6px 20px -6px rgba(200,90,124,0.2)",
 };
 
+// Dashed vertical guide line that follows the mouse on the area charts
+const dashedCursor = { stroke: "#C85A7C", strokeWidth: 1, strokeDasharray: "4 4" };
+
 const Dashboard = () => {
   const { products, categories } = useContext(ShopContext);
   const { theme } = useTheme();
   const [orders, setOrders] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState("30D");
   const [now] = useState(() => Date.now());
 
   useEffect(() => {
-    getAllOrders()
-      .then((data) => {
-        if (data.success) setOrders(data.orders || []);
+    Promise.all([getAllOrders(), getAllUsers()])
+      .then(([o, u]) => {
+        if (o?.success) setOrders(o.orders || []);
+        if (u?.success) setUsers(u.users || []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -158,8 +164,11 @@ const Dashboard = () => {
 
     const sales = sum(current);
     const salesPrev = sum(previous);
-    const aov = current.length ? sales / current.length : 0;
-    const aovPrev = previous.length ? salesPrev / previous.length : 0;
+
+    // Conversion rate = registered customers who ordered in the period / all registered customers
+    const totalUsers = users.length;
+    const convNow = totalUsers ? (customers(current) / totalUsers) * 100 : 0;
+    const convPrev = totalUsers ? (customers(previous) / totalUsers) * 100 : 0;
 
     // Sales over time: daily buckets for short ranges, monthly for 1Y
     const series = [];
@@ -197,18 +206,26 @@ const Dashboard = () => {
       });
     }
 
-    // Top products (by units sold in the range)
-    const productMap = {};
-    current.forEach((o) => {
-      (Array.isArray(o.items) ? o.items : []).forEach((it) => {
-        const qty = it.quantity || it.qty || 1;
-        const row = (productMap[it.id] ||= { id: it.id, name: it.name, image: it.image, price: it.price, sold: 0 });
-        row.sold += qty;
+    // Units sold per product in a list of orders
+    const soldMap = (list) => {
+      const map = {};
+      list.forEach((o) => {
+        (Array.isArray(o.items) ? o.items : []).forEach((it) => {
+          const qty = it.quantity || it.qty || 1;
+          const row = (map[it.id] ||= { id: it.id, name: it.name, image: it.image, price: it.price, sold: 0 });
+          row.sold += qty;
+        });
       });
-    });
-    const topProducts = Object.values(productMap)
+      return map;
+    };
+    const nowSold = soldMap(current);
+    const prevSold = soldMap(previous);
+
+    // Top products (by units sold in the range) + growth vs the previous period
+    const topProducts = Object.values(nowSold)
       .sort((a, b) => b.sold - a.sold)
-      .slice(0, 5);
+      .slice(0, 5)
+      .map((p) => ({ ...p, growth: pct(p.sold, prevSold[p.id]?.sold || 0) }));
 
     // Orders status donut (all valid + rejected, within range)
     const inRange = orders.filter((o) => inWindow(o, now - days * DAY_MS, now + DAY_MS));
@@ -250,23 +267,47 @@ const Dashboard = () => {
       });
     }
 
-    // Recent customers (from order addresses)
-    const seen = new Map();
-    [...valid]
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
-      .forEach((o) => {
-        const key = o.userId || o.address?.phone || o.id;
-        const row = seen.get(key) || {
-          key,
-          name: o.address?.name || "Customer",
-          phone: o.address?.phone || "",
-          last: o.date,
-          orders: 0,
+    // Recent customers: real accounts (name + email) ordered by latest activity
+    const lastOrderBy = {};
+    valid.forEach((o) => {
+      const t = new Date(o.date).getTime();
+      if (o.userId && (!lastOrderBy[o.userId] || t > lastOrderBy[o.userId])) lastOrderBy[o.userId] = t;
+    });
+    let recentCustomers = users
+      .map((u) => {
+        const joined = new Date(u.createdAt).getTime();
+        const lastOrder = lastOrderBy[u.id] || 0;
+        const active = (lastOrder && now - lastOrder < 90 * DAY_MS) || now - joined < 30 * DAY_MS;
+        return {
+          key: u.id,
+          name: u.name || "Customer",
+          email: u.email || "",
+          last: Math.max(lastOrder, joined),
+          active,
         };
-        row.orders += 1;
-        seen.set(key, row);
-      });
-    const recentCustomers = [...seen.values()].slice(0, 6);
+      })
+      .sort((a, b) => b.last - a.last)
+      .slice(0, 6);
+
+    // Fallback when the user list is not available: build from order addresses
+    if (recentCustomers.length === 0) {
+      const seen = new Map();
+      [...valid]
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .forEach((o) => {
+          const key = o.userId || o.address?.phone || o.id;
+          if (!seen.has(key)) {
+            seen.set(key, {
+              key,
+              name: o.address?.name || "Customer",
+              email: o.address?.phone || "",
+              last: new Date(o.date).getTime(),
+              active: true,
+            });
+          }
+        });
+      recentCustomers = [...seen.values()].slice(0, 6);
+    }
 
     const recentOrders = [...orders].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
 
@@ -277,8 +318,8 @@ const Dashboard = () => {
       countDelta: pct(current.length, previous.length),
       customerCount: customers(current),
       customersDelta: pct(customers(current), customers(previous)),
-      aov,
-      aovDelta: pct(aov, aovPrev),
+      conversion: convNow,
+      conversionDelta: convNow - convPrev,
       series,
       topProducts,
       statusData,
@@ -288,7 +329,7 @@ const Dashboard = () => {
       recentCustomers,
       recentOrders,
     };
-  }, [orders, products, categories, days, now]);
+  }, [orders, users, products, categories, days, now]);
 
   const lowStock = useMemo(
     () =>
@@ -309,7 +350,7 @@ const Dashboard = () => {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">
-                {theme.welcomeMsg || "Welcome back 👋"}
+                {theme.welcomeMsg || "Welcome back! 👋"}
               </h1>
               <p className="mt-1 text-sm text-ink2">Here's what's happening with your store today.</p>
             </div>
@@ -339,7 +380,13 @@ const Dashboard = () => {
             <StatCard icon={HiOutlineCurrencyDollar} label="Total Sales" value={money(data.sales)} delta={data.salesDelta} />
             <StatCard icon={HiOutlineShoppingCart} label="Total Orders" value={data.count.toLocaleString()} delta={data.countDelta} />
             <StatCard icon={HiOutlineUsers} label="Customers" value={data.customerCount.toLocaleString()} delta={data.customersDelta} />
-            <StatCard icon={HiOutlineReceiptTax} label="Avg. Order Value" value={money(data.aov)} delta={data.aovDelta} />
+            <StatCard
+              icon={HiOutlineChartBar}
+              label="Conversion Rate"
+              value={`${data.conversion.toFixed(1)}%`}
+              delta={data.conversionDelta}
+              hint="Registered customers who ordered in this period ÷ all registered customers"
+            />
           </div>
         </div>
 
@@ -406,8 +453,15 @@ const Dashboard = () => {
                 width={44}
                 tickFormatter={compact}
               />
-              <Tooltip contentStyle={tooltipStyle} formatter={(v) => [money(v), "Sales"]} />
-              <Area type="monotone" dataKey="sales" stroke="#C85A7C" fill="url(#yunaSales)" strokeWidth={2.5} />
+              <Tooltip contentStyle={tooltipStyle} cursor={dashedCursor} formatter={(v) => [money(v), "Sales"]} />
+              <Area
+                type="monotone"
+                dataKey="sales"
+                stroke="#C85A7C"
+                fill="url(#yunaSales)"
+                strokeWidth={2.5}
+                activeDot={{ r: 5, fill: "#C85A7C", stroke: "#fff", strokeWidth: 2 }}
+              />
             </AreaChart>
           </ResponsiveContainer>
         </Card>
@@ -434,9 +488,15 @@ const Dashboard = () => {
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-sm font-semibold text-ink">{p.name}</p>
-                    <p className="text-xs text-primary">{money(p.price || 0)}</p>
+                    <p className="flex items-center gap-1.5 text-xs">
+                      <span className="font-semibold text-ink">{money(p.price || 0)}</span>
+                      <span className={`flex items-center gap-0.5 font-semibold ${p.growth >= 0 ? "text-success" : "text-danger"}`}>
+                        {p.growth >= 0 ? <HiArrowUp size={10} /> : <HiArrowDown size={10} />}
+                        {Math.abs(Math.round(p.growth))}%
+                      </span>
+                    </p>
                   </div>
-                  <span className="shrink-0 text-xs text-stone">{p.sold} sold</span>
+                  <span className="shrink-0 text-xs text-stone">{p.sold.toLocaleString()} sold</span>
                 </li>
               ))}
             </ol>
@@ -539,7 +599,7 @@ const Dashboard = () => {
           </ResponsiveContainer>
         </Card>
 
-        <Card className="xl:col-span-3" title="Customer Growth">
+        <Card className="xl:col-span-3" title="Customer Growth" action={<ViewAll to="/admin/customers" />}>
           <ResponsiveContainer width="100%" height={190}>
             <AreaChart data={data.growth} margin={{ left: 0, right: 8, top: 8 }}>
               <defs>
@@ -551,8 +611,15 @@ const Dashboard = () => {
               <CartesianGrid stroke="#C85A7C" strokeOpacity={0.1} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="#B9A5AE" axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11 }} stroke="#B9A5AE" axisLine={false} tickLine={false} width={28} allowDecimals={false} />
-              <Tooltip contentStyle={tooltipStyle} formatter={(v) => [v, "Customers"]} />
-              <Area type="monotone" dataKey="customers" stroke="#C85A7C" fill="url(#yunaGrowth)" strokeWidth={2.5} />
+              <Tooltip contentStyle={tooltipStyle} cursor={dashedCursor} formatter={(v) => [v, "Customers"]} />
+              <Area
+                type="monotone"
+                dataKey="customers"
+                stroke="#C85A7C"
+                fill="url(#yunaGrowth)"
+                strokeWidth={2.5}
+                activeDot={{ r: 5, fill: "#C85A7C", stroke: "#fff", strokeWidth: 2 }}
+              />
             </AreaChart>
           </ResponsiveContainer>
         </Card>
@@ -562,8 +629,8 @@ const Dashboard = () => {
             {[
               { to: "/admin/products", icon: HiOutlineCube, label: "Add Product" },
               { to: "/admin/orders", icon: HiOutlineClipboardList, label: "Manage Orders" },
-              { to: "/admin/customizer", icon: HiOutlineColorSwatch, label: "Customizer" },
-              { to: "/admin/settings", icon: HiOutlineCog, label: "Settings" },
+              { to: "/admin/customers", icon: HiOutlineUsers, label: "View Customers" },
+              { to: "/admin/analytics", icon: HiOutlineChartBar, label: "Analytics" },
             ].map(({ to, icon: Icon, label }) => (
               <Link
                 key={label}
@@ -580,7 +647,7 @@ const Dashboard = () => {
 
       {/* Recent customers, inventory alert, banner */}
       <div className="grid gap-5 xl:grid-cols-12">
-        <Card className="xl:col-span-5" title="Recent Customers" action={<ViewAll to="/admin/orders" />}>
+        <Card className="xl:col-span-5" title="Recent Customers" action={<ViewAll to="/admin/customers" />}>
           {data.recentCustomers.length === 0 ? (
             <p className="py-6 text-center text-sm text-stone">No customers yet.</p>
           ) : (
@@ -592,13 +659,17 @@ const Dashboard = () => {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{c.name}</p>
-                    <p className="truncate text-xs text-stone">{c.phone || "—"}</p>
+                    <p className="truncate text-xs text-stone">{c.email || "—"}</p>
                     <p className="text-[11px] text-stoneLight">
                       {new Date(c.last).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
-                    {c.orders} order{c.orders !== 1 ? "s" : ""}
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      c.active ? "bg-success/10 text-success" : "bg-blush text-stone"
+                    }`}
+                  >
+                    {c.active ? "Active" : "Inactive"}
                   </span>
                 </li>
               ))}
