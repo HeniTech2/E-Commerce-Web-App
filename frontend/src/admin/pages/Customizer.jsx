@@ -1,3 +1,520 @@
+import { useState, useEffect, useRef } from "react";
+import {
+  HiOutlineMenu,
+  HiOutlineViewGrid,
+  HiOutlinePlus,
+  HiOutlinePencil,
+  HiOutlineTrash,
+  HiOutlineCheck,
+  HiOutlineX,
+  HiOutlineEye,
+  HiOutlineEyeOff,
+  HiOutlineUpload,
+  HiOutlinePhotograph,
+  HiOutlineChevronUp,
+  HiOutlineChevronDown,
+  HiOutlineColorSwatch,
+} from "react-icons/hi";
+import { HiVideoCamera } from "react-icons/hi2";
+import { getAdminToken } from "../../lib/tokens";
+
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const token = () => getAdminToken();
+
+const api = async (path, opts = {}) => {
+  const { headers: optHeaders, ...rest } = opts;
+  const res = await fetch(`${BASE_URL}/api/customizer${path}`, {
+    headers: { token: token(), ...optHeaders },
+    ...rest,
+  });
+  return res.json();
+};
+
+const apiForm = async (path, formData) => {
+  const res = await fetch(`${BASE_URL}/api/customizer${path}`, {
+    method: "POST",
+    headers: { token: token() },
+    body: formData,
+  });
+  return res.json();
+};
+
+// ── Shared UI ─────────────────────────────────────────────────────────────────
+
+const Card = ({ children, className = "" }) => (
+  <div
+    className={`rounded-2xl border p-5 mb-4 ${className}`}
+    style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}
+  >
+    {children}
+  </div>
+);
+
+const Btn = ({ onClick, children, variant = "default", size = "md", disabled, className = "" }) => {
+  const base = "inline-flex items-center gap-1.5 font-medium rounded-xl transition-all disabled:opacity-50 cursor-pointer";
+  const sizes = { sm: "px-3 py-1.5 text-xs", md: "px-4 py-2 text-sm" };
+  const variants = {
+    default: "border border-slate-200 text-slate-600 hover:bg-slate-50",
+    primary: "text-white",
+    danger: "border border-red-200 text-red-500 hover:bg-red-50",
+    ghost: "text-slate-500 hover:bg-slate-100",
+  };
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`${base} ${sizes[size]} ${variants[variant]} ${className}`}
+      style={variant === "primary" ? { background: "var(--admin-primary)" } : {}}
+    >
+      {children}
+    </button>
+  );
+};
+
+const Input = ({ value, onChange, placeholder, className = "" }) => (
+  <input
+    value={value ?? ""}
+    onChange={(e) => onChange(e.target.value)}
+    placeholder={placeholder}
+    className={`w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 ${className}`}
+  />
+);
+
+const Textarea = ({ value, onChange, placeholder, rows = 3 }) => (
+  <textarea
+    value={value ?? ""}
+    onChange={(e) => onChange(e.target.value)}
+    placeholder={placeholder}
+    rows={rows}
+    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 resize-none"
+  />
+);
+
+const Badge = ({ children, color = "slate" }) => {
+  const colors = {
+    slate: "bg-slate-100 text-slate-600",
+    green: "bg-green-100 text-green-700",
+    red: "bg-red-100 text-red-600",
+    indigo: "text-white",
+  };
+  return (
+    <span
+      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${colors[color]}`}
+      style={color === "indigo" ? { background: "var(--admin-primary)" } : {}}
+    >
+      {children}
+    </span>
+  );
+};
+
+const Toggle = ({ value, onChange }) => (
+  <button
+    onClick={() => onChange(!value)}
+    className="relative w-10 h-5 rounded-full transition-colors shrink-0"
+    style={{ background: value ? "var(--admin-primary)" : "#F6D9E3" }}
+  >
+    <span
+      className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+      style={{ transform: value ? "translateX(20px)" : "translateX(2px)" }}
+    />
+  </button>
+);
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  LOGO / BRAND MANAGER
+// ══════════════════════════════════════════════════════════════════════════════
+
+const LogoManager = () => {
+  const [brand, setBrand] = useState({ logoUrl: "", brandName: "Marqato", logoText: "MQ" });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [form, setForm] = useState({ brandName: "", logoText: "", logoUrl: "" });
+  const [previewFile, setPreviewFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const fileRef = useRef();
+
+  const load = async () => {
+    setLoading(true);
+    const d = await api("/brand");
+    if (d.success && d.brand) {
+      setBrand(d.brand);
+      setForm({ brandName: d.brand.brandName, logoText: d.brand.logoText, logoUrl: d.brand.logoUrl });
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+  useEffect(() => { return () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }; }, [previewUrl]);
+
+  const onFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const removeImage = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewFile(null);
+    setPreviewUrl("");
+    setForm((p) => ({ ...p, logoUrl: "" }));
+  };
+
+  const save = async () => {
+    setSaving(true);
+    const fd = new FormData();
+    fd.append("brandName", form.brandName);
+    fd.append("logoText", form.logoText);
+    if (previewFile) {
+      fd.append("logo", previewFile);
+    } else if (!form.logoUrl && brand.logoUrl) {
+      fd.append("removeImage", "true");
+    }
+    const d = await apiForm("/brand/update", fd);
+    if (d.success) {
+      setBrand(d.brand);
+      setForm({ brandName: d.brand.brandName, logoText: d.brand.logoText, logoUrl: d.brand.logoUrl });
+      setPreviewFile(null);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl("");
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    }
+    setSaving(false);
+  };
+
+  const currentLogoDisplay = previewUrl || form.logoUrl;
+  if (loading) return <div className="text-sm text-slate-400 py-8 text-center">Loading…</div>;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-lg font-bold">Logo &amp; Brand</h2>
+          <p className="text-xs text-slate-400 mt-0.5">Upload your logo image and set the brand name shown across the storefront</p>
+        </div>
+      </div>
+      <Card>
+        <div className="mb-6 p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <p className="text-xs text-slate-400 mb-3 font-medium uppercase tracking-wide">Preview</p>
+          <div className="flex items-center gap-2.5">
+            {currentLogoDisplay ? (
+              <img src={currentLogoDisplay} alt="logo" className="w-9 h-9 rounded-xl object-cover border border-slate-200" />
+            ) : (
+              <span className="w-9 h-9 rounded-xl text-white flex items-center justify-center font-bold text-xs shrink-0" style={{ background: "var(--admin-primary)" }}>
+                {form.logoText || "MQ"}
+              </span>
+            )}
+            <span className="font-bold text-lg tracking-tight">{form.brandName || "Marqato"}</span>
+          </div>
+        </div>
+        <div className="space-y-5">
+          <div>
+            <label className="text-xs text-slate-500 mb-2 block font-medium">Logo image (replaces text badge)</label>
+            {currentLogoDisplay ? (
+              <div className="flex items-center gap-3 mb-3">
+                <img src={currentLogoDisplay} alt="logo" className="w-16 h-16 rounded-xl object-cover border border-slate-200" />
+                <div className="flex flex-col gap-2">
+                  <Btn size="sm" onClick={() => fileRef.current?.click()}><HiOutlineUpload size={13} /> Change image</Btn>
+                  <Btn size="sm" variant="danger" onClick={removeImage}><HiOutlineX size={13} /> Remove image</Btn>
+                </div>
+              </div>
+            ) : (
+              <div className="border-2 border-dashed border-slate-200 rounded-xl h-24 flex flex-col items-center justify-center text-slate-400 text-sm mb-3 cursor-pointer hover:border-indigo-300 hover:text-indigo-400 transition-colors gap-1" onClick={() => fileRef.current?.click()}>
+                <HiOutlinePhotograph size={22} />
+                <span>Click to upload logo</span>
+                <span className="text-xs">PNG, JPG, SVG recommended</span>
+              </div>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={onFileChange} />
+            <p className="text-xs text-slate-400">When no image is set, a coloured badge with the text below is shown instead.</p>
+          </div>
+          <div>
+            <label className="text-xs text-slate-500 mb-1 block font-medium">Badge text (fallback, 2–4 chars)</label>
+            <Input value={form.logoText} onChange={(v) => setForm((p) => ({ ...p, logoText: v }))} placeholder="MQ" className="max-w-xs" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-500 mb-1 block font-medium">Brand name</label>
+            <Input value={form.brandName} onChange={(v) => setForm((p) => ({ ...p, brandName: v }))} placeholder="Marqato" className="max-w-xs" />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <Btn variant="primary" onClick={save} disabled={saving}>
+              <HiOutlineCheck size={14} /> {saving ? "Saving…" : saved ? "Saved!" : "Save changes"}
+            </Btn>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  NAV MANAGER
+// ══════════════════════════════════════════════════════════════════════════════
+
+const NavManager = () => {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editId, setEditId] = useState(null);
+  const [editData, setEditData] = useState({});
+  const [adding, setAdding] = useState(false);
+  const [newItem, setNewItem] = useState({ label: "", href: "" });
+
+  const load = async () => { setLoading(true); const d = await api("/nav"); if (d.success) setItems(d.items); setLoading(false); };
+  useEffect(() => { load(); }, []);
+
+  const startEdit = (item) => { setEditId(item.id); setEditData({ label: item.label, href: item.href }); };
+  const cancelEdit = () => { setEditId(null); setEditData({}); };
+
+  const saveEdit = async () => {
+    const d = await api("/nav/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: editId, ...editData }) });
+    if (d.success) { setItems((prev) => prev.map((i) => (i.id === editId ? d.item : i))); cancelEdit(); }
+    else alert(d.message || "Save failed");
+  };
+
+  const remove = async (id) => {
+    if (!confirm("Delete this nav item?")) return;
+    const d = await api("/nav/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    if (d.success) setItems((prev) => prev.filter((i) => i.id !== id));
+    else alert(d.message || "Delete failed");
+  };
+
+  const toggleVisible = async (item) => {
+    const d = await api("/nav/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id, isVisible: !item.isVisible }) });
+    if (d.success) setItems((prev) => prev.map((i) => (i.id === item.id ? d.item : i)));
+  };
+
+  const move = async (index, dir) => {
+    const arr = [...items]; const swapIdx = index + dir;
+    if (swapIdx < 0 || swapIdx >= arr.length) return;
+    [arr[index], arr[swapIdx]] = [arr[swapIdx], arr[index]]; setItems(arr);
+    await api("/nav/reorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: arr.map((i) => i.id) }) });
+  };
+
+  const addItem = async () => {
+    if (!newItem.label || !newItem.href) return alert("Label and link are required");
+    const d = await api("/nav/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...newItem, order: items.length }) });
+    if (d.success) { setItems((prev) => [...prev, d.item]); setNewItem({ label: "", href: "" }); setAdding(false); }
+    else alert(d.message || "Create failed");
+  };
+
+  if (loading) return <div className="text-sm text-slate-400 py-8 text-center">Loading…</div>;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-lg font-bold">Navigation Items</h2>
+          <p className="text-xs text-slate-400 mt-0.5">Reorder, toggle visibility, edit labels and links</p>
+        </div>
+        <Btn variant="primary" onClick={() => setAdding(true)}><HiOutlinePlus size={15} /> Add item</Btn>
+      </div>
+      {adding && (
+        <Card>
+          <p className="text-sm font-semibold mb-3">New nav item</p>
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <div><label className="text-xs text-slate-500 mb-1 block">Label</label><Input value={newItem.label} onChange={(v) => setNewItem((p) => ({ ...p, label: v }))} placeholder="e.g. Sale" /></div>
+            <div><label className="text-xs text-slate-500 mb-1 block">Link (href)</label><Input value={newItem.href} onChange={(v) => setNewItem((p) => ({ ...p, href: v }))} placeholder="/sale" /></div>
+          </div>
+          <div className="flex gap-2">
+            <Btn variant="primary" onClick={addItem}><HiOutlineCheck size={14} /> Save</Btn>
+            <Btn onClick={() => { setAdding(false); setNewItem({ label: "", href: "" }); }}><HiOutlineX size={14} /> Cancel</Btn>
+          </div>
+        </Card>
+      )}
+      {items.length === 0 && !adding && <div className="text-center py-12 text-slate-400 text-sm">No nav items yet. Add one above.</div>}
+      <div className="space-y-2">
+        {items.map((item, idx) => (
+          <Card key={item.id} className="!p-4 !mb-2">
+            {editId === item.id ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-xs text-slate-500 mb-1 block">Label</label><Input value={editData.label} onChange={(v) => setEditData((p) => ({ ...p, label: v }))} /></div>
+                <div><label className="text-xs text-slate-500 mb-1 block">Link (href)</label><Input value={editData.href} onChange={(v) => setEditData((p) => ({ ...p, href: v }))} /></div>
+                <div className="col-span-2 flex gap-2">
+                  <Btn variant="primary" size="sm" onClick={saveEdit}><HiOutlineCheck size={13} /> Save</Btn>
+                  <Btn size="sm" onClick={cancelEdit}><HiOutlineX size={13} /> Cancel</Btn>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <button onClick={() => move(idx, -1)} disabled={idx === 0} className="p-0.5 hover:text-indigo-500 disabled:opacity-20 transition-colors"><HiOutlineChevronUp size={14} /></button>
+                  <button onClick={() => move(idx, 1)} disabled={idx === items.length - 1} className="p-0.5 hover:text-indigo-500 disabled:opacity-20 transition-colors"><HiOutlineChevronDown size={14} /></button>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold">{item.label}</p>
+                  <p className="text-xs text-slate-400 truncate">{item.href}</p>
+                </div>
+                <Badge color={item.isVisible ? "green" : "red"}>{item.isVisible ? "Visible" : "Hidden"}</Badge>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => toggleVisible(item)} className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors text-slate-400" title={item.isVisible ? "Hide" : "Show"}>{item.isVisible ? <HiOutlineEye size={16} /> : <HiOutlineEyeOff size={16} />}</button>
+                  <button onClick={() => startEdit(item)} className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors text-slate-400"><HiOutlinePencil size={16} /></button>
+                  <button onClick={() => remove(item.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-colors"><HiOutlineTrash size={16} /></button>
+                </div>
+              </div>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  FOOTER MANAGER
+// ══════════════════════════════════════════════════════════════════════════════
+
+const FooterManager = () => {
+  const [sections, setSections] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [addingSection, setAddingSection] = useState(false);
+  const [newSection, setNewSection] = useState("");
+  const [editSection, setEditSection] = useState(null);
+  const [editSectionTitle, setEditSectionTitle] = useState("");
+  const [addingLink, setAddingLink] = useState(null);
+  const [newLink, setNewLink] = useState({ label: "", href: "" });
+  const [editLink, setEditLink] = useState(null);
+  const [editLinkData, setEditLinkData] = useState({});
+
+  const load = async () => { setLoading(true); const d = await api("/footer"); if (d.success) setSections(d.sections); setLoading(false); };
+  useEffect(() => { load(); }, []);
+
+  const createSection = async () => {
+    if (!newSection.trim()) return;
+    const d = await api("/footer/section/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: newSection, order: sections.length }) });
+    if (d.success) { setSections((p) => [...p, d.section]); setNewSection(""); setAddingSection(false); }
+    else alert(d.message || "Create failed");
+  };
+
+  const startEditSection = (section) => { setEditSection(section.id); setEditSectionTitle(section.title); };
+
+  const saveSection = async (id) => {
+    const d = await api("/footer/section/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, title: editSectionTitle }) });
+    if (d.success) { setSections((p) => p.map((s) => (s.id === id ? { ...d.section, links: s.links } : s))); setEditSection(null); }
+    else alert(d.message || "Save failed");
+  };
+
+  const deleteSection = async (id) => {
+    if (!confirm("Delete this footer section and all its links?")) return;
+    const d = await api("/footer/section/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    if (d.success) setSections((p) => p.filter((s) => s.id !== id));
+    else alert(d.message || "Delete failed");
+  };
+
+  const createLink = async (sectionId) => {
+    if (!newLink.label || !newLink.href) return alert("Label and link are required");
+    const section = sections.find((s) => s.id === sectionId);
+    const d = await api("/footer/link/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sectionId, ...newLink, order: section?.links?.length ?? 0 }) });
+    if (d.success) { setSections((p) => p.map((s) => s.id === sectionId ? { ...s, links: [...(s.links || []), d.link] } : s)); setNewLink({ label: "", href: "" }); setAddingLink(null); }
+    else alert(d.message || "Create failed");
+  };
+
+  const startEditLink = (link) => { setEditLink(link.id); setEditLinkData({ label: link.label, href: link.href }); };
+
+  const saveLink = async () => {
+    const d = await api("/footer/link/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: editLink, ...editLinkData }) });
+    if (d.success) { setSections((p) => p.map((s) => ({ ...s, links: (s.links || []).map((l) => (l.id === editLink ? d.link : l)) }))); setEditLink(null); }
+    else alert(d.message || "Save failed");
+  };
+
+  const deleteLink = async (id, sectionId) => {
+    if (!confirm("Delete this link?")) return;
+    const d = await api("/footer/link/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    if (d.success) setSections((p) => p.map((s) => s.id === sectionId ? { ...s, links: s.links.filter((l) => l.id !== id) } : s));
+    else alert(d.message || "Delete failed");
+  };
+
+  if (loading) return <div className="text-sm text-slate-400 py-8 text-center">Loading…</div>;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-lg font-bold">Footer Sections</h2>
+          <p className="text-xs text-slate-400 mt-0.5">Manage footer columns and their links</p>
+        </div>
+        <Btn variant="primary" onClick={() => setAddingSection(true)}><HiOutlinePlus size={15} /> Add section</Btn>
+      </div>
+      {addingSection && (
+        <Card>
+          <p className="text-sm font-semibold mb-3">New footer section</p>
+          <Input value={newSection} onChange={setNewSection} placeholder="e.g. Company" className="mb-3" />
+          <div className="flex gap-2">
+            <Btn variant="primary" onClick={createSection}><HiOutlineCheck size={14} /> Create</Btn>
+            <Btn onClick={() => { setAddingSection(false); setNewSection(""); }}><HiOutlineX size={14} /> Cancel</Btn>
+          </div>
+        </Card>
+      )}
+      {sections.length === 0 && !addingSection && <div className="text-center py-12 text-slate-400 text-sm">No footer sections yet. Add one above.</div>}
+      <div className="grid md:grid-cols-2 gap-4">
+        {sections.map((section) => (
+          <Card key={section.id}>
+            <div className="flex items-center gap-2 mb-3">
+              {editSection === section.id ? (
+                <>
+                  <input value={editSectionTitle} onChange={(e) => setEditSectionTitle(e.target.value)} className="flex-1 text-sm font-semibold border-b border-indigo-300 focus:outline-none bg-transparent" autoFocus />
+                  <button onClick={() => saveSection(section.id)} className="text-indigo-500 hover:text-indigo-700 p-1"><HiOutlineCheck size={15} /></button>
+                  <button onClick={() => setEditSection(null)} className="text-slate-400 hover:text-slate-600 p-1"><HiOutlineX size={15} /></button>
+                </>
+              ) : (
+                <>
+                  <p className="flex-1 text-sm font-semibold">{section.title}</p>
+                  <button onClick={() => startEditSection(section)} className="p-1 hover:bg-slate-100 rounded-lg text-slate-400" title="Edit section title"><HiOutlinePencil size={14} /></button>
+                  <button onClick={() => deleteSection(section.id)} className="p-1 hover:bg-red-50 rounded-lg text-red-400" title="Delete section"><HiOutlineTrash size={14} /></button>
+                </>
+              )}
+            </div>
+            <div className="space-y-1 mb-3">
+              {(section.links || []).length === 0 && <p className="text-xs text-slate-400 italic px-2">No links yet</p>}
+              {(section.links || []).map((link) => (
+                <div key={link.id}>
+                  {editLink === link.id ? (
+                    <div className="flex gap-2 items-center p-2 bg-slate-50 rounded-xl">
+                      <input value={editLinkData.label ?? ""} onChange={(e) => setEditLinkData((p) => ({ ...p, label: e.target.value }))} placeholder="Label" className="flex-1 text-xs border border-slate-200 rounded-lg px-2 py-1 focus:outline-none" autoFocus />
+                      <input value={editLinkData.href ?? ""} onChange={(e) => setEditLinkData((p) => ({ ...p, href: e.target.value }))} placeholder="href" className="flex-1 text-xs border border-slate-200 rounded-lg px-2 py-1 focus:outline-none" />
+                      <button onClick={saveLink} className="text-indigo-500 p-1"><HiOutlineCheck size={13} /></button>
+                      <button onClick={() => setEditLink(null)} className="text-slate-400 p-1"><HiOutlineX size={13} /></button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-50 group">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium truncate">{link.label}</p>
+                        <p className="text-[11px] text-slate-400 truncate">{link.href}</p>
+                      </div>
+                      <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                        <button onClick={() => startEditLink(link)} className="p-1 hover:bg-slate-100 rounded-lg text-slate-400" title="Edit link"><HiOutlinePencil size={12} /></button>
+                        <button onClick={() => deleteLink(link.id, section.id)} className="p-1 hover:bg-red-50 rounded-lg text-red-400" title="Delete link"><HiOutlineTrash size={12} /></button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {addingLink === section.id ? (
+              <div className="border border-dashed border-slate-200 rounded-xl p-3 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={newLink.label} onChange={(e) => setNewLink((p) => ({ ...p, label: e.target.value }))} placeholder="Label" className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none w-full" autoFocus />
+                  <input value={newLink.href} onChange={(e) => setNewLink((p) => ({ ...p, href: e.target.value }))} placeholder="/path" className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none w-full" />
+                </div>
+                <div className="flex gap-2">
+                  <Btn size="sm" variant="primary" onClick={() => createLink(section.id)}><HiOutlineCheck size={12} /> Add</Btn>
+                  <Btn size="sm" onClick={() => { setAddingLink(null); setNewLink({ label: "", href: "" }); }}><HiOutlineX size={12} /> Cancel</Btn>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => { setAddingLink(section.id); setNewLink({ label: "", href: "" }); }} className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-indigo-500 transition-colors w-full py-1">
+                <HiOutlinePlus size={13} /> Add link
+              </button>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  PAGE SECTIONS MANAGER
