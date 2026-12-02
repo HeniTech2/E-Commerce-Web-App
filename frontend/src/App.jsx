@@ -36,6 +36,7 @@ import { StorefrontThemeProvider } from "./context/StorefrontThemeContext";
 import StorefrontBackground from "./components/StorefrontBackground";
 import ChatWidget from "./components/ChatWidget";
 import MobileTabBar from "./components/MobileTabBar";
+import AnnouncementBar from "./components/AnnouncementBar";
 
 function App() {
   return (
@@ -74,6 +75,7 @@ function App() {
           <StorefrontThemeProvider>
             <StorefrontBackground>
               <div className="min-h-screen flex flex-col font-body text-ink">
+                <AnnouncementBar />
                 <Navbar />
                 <main className="flex-1 pb-16 md:pb-0">
                   <Routes>
