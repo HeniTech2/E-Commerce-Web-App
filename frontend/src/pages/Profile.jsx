@@ -1,31 +1,84 @@
-import { useState, useContext, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useContext, useEffect, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { HiOutlineUser, HiOutlineLockClosed, HiOutlineLogout } from "react-icons/hi";
-import { ShopContext } from "../context/ShopContext";
+import {
+  HiOutlineViewGrid,
+  HiOutlineClipboardList,
+  HiOutlineHeart,
+  HiOutlineCog,
+  HiOutlineLogout,
+  HiOutlineLockClosed,
+  HiOutlineUser,
+  HiArrowRight,
+} from "react-icons/hi";
+import { ShopContext, currency } from "../context/ShopContext";
 import { api, updateProfile, changePassword } from "../api";
+import { cldImage } from "../lib/cloudinary";
+
+const statusChip = (status) => {
+  switch (status) {
+    case "Delivered":
+      return "bg-success/10 text-success";
+    case "Shipped":
+    case "Out for delivery":
+      return "bg-primaryLight text-primary";
+    case "Payment Rejected":
+      return "bg-danger/10 text-danger";
+    default:
+      return "bg-warning/10 text-warning";
+  }
+};
+
+const shortId = (id = "") => `#${String(id).slice(0, 8).toUpperCase()}`;
+
+const StatCard = ({ value, label }) => (
+  <div className="rounded-2xl border border-border bg-white p-5 shadow-card">
+    <p className="font-display text-3xl font-semibold text-ink">{value}</p>
+    <p className="mt-1 text-xs text-stone">{label}</p>
+  </div>
+);
 
 const Profile = () => {
-  const { token, userId, logout } = useContext(ShopContext);
+  const { token, userId, logout, orders, reloadOrders, wishlist } = useContext(ShopContext);
   const navigate = useNavigate();
+
+  const [tab, setTab] = useState("dashboard"); // dashboard | settings
   const [user, setUser] = useState(null);
   const [profileForm, setProfileForm] = useState({ name: "", email: "" });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  const inputClass = "w-full border border-border bg-paper2 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
+  useEffect(() => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+    api("/api/user/profile/get", { method: "POST", body: JSON.stringify({ userId }) }).then((data) => {
+      if (data.success) {
+        setUser(data.user);
+        setProfileForm({ name: data.user.name, email: data.user.email });
+      }
+    });
+  }, [token, userId, navigate]);
 
   useEffect(() => {
-    if (!token) { navigate("/login"); return; }
-    api("/api/user/profile/get", { method: "POST", body: JSON.stringify({ userId }) })
-      .then((data) => {
-        if (data.success) {
-          setUser(data.user);
-          setProfileForm({ name: data.user.name, email: data.user.email });
-        }
-      });
-  }, [token, userId, navigate]);
+    if (token) reloadOrders();
+  }, [token, reloadOrders]);
+
+  const stats = useMemo(() => {
+    const valid = (orders || []).filter((o) => o.status !== "Payment Rejected");
+    return {
+      count: (orders || []).length,
+      spent: valid.reduce((s, o) => s + (o.amount || 0), 0),
+      wishlist: wishlist?.length || 0,
+    };
+  }, [orders, wishlist]);
+
+  const recent = useMemo(
+    () => [...(orders || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 3),
+    [orders]
+  );
 
   const handleProfile = async (e) => {
     e.preventDefault();
@@ -73,123 +126,227 @@ const Profile = () => {
   };
 
   if (!user) {
-    return <div className="max-w-7xl mx-auto px-5 py-24 text-center text-stone">Loading…</div>;
+    return <div className="mx-auto max-w-7xl px-5 py-24 text-center text-stone">Loading…</div>;
   }
 
-  const memberSince = new Date(user.createdAt).toLocaleDateString("en-ET", { year: "numeric", month: "long" });
+  const firstName = (user.name || "").split(" ")[0] || "there";
+  const memberSince = new Date(user.createdAt).toLocaleDateString("en-GB", {
+    year: "numeric",
+    month: "long",
+  });
+
+  const navBtn = (active) =>
+    `flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+      active ? "bg-primaryLight text-primary" : "text-ink2 hover:bg-blush"
+    }`;
 
   return (
-    <div className="max-w-2xl mx-auto px-5 md:px-8 py-12">
-      <h1 className="font-display text-4xl font-bold mb-2">My profile</h1>
-      <p className="text-stone text-sm mb-10">Member since {memberSince}</p>
-
-      {/* Profile info */}
-      <div className="bg-white border border-border rounded-2xl shadow-card p-6 mb-6">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-primaryLight flex items-center justify-center shrink-0">
-            <HiOutlineUser className="text-primary" size={26} />
-          </div>
-          <div>
-            <p className="font-display font-bold text-lg">{user.name}</p>
-            <p className="text-stone text-sm">{user.email}</p>
-          </div>
-        </div>
-
-        <form onSubmit={handleProfile} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-stone mb-1.5">Full name</label>
-              <input
-                required
-                value={profileForm.name}
-                onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                placeholder="Full name"
-                className={inputClass}
-              />
+    <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
+      <div className="grid gap-6 lg:grid-cols-4 lg:gap-8">
+        {/* ── Sidebar ── */}
+        <aside className="h-fit rounded-3xl border border-border bg-white p-5 shadow-card lg:sticky lg:top-24">
+          <div className="flex flex-col items-center border-b border-border pb-5 text-center">
+            <div className="mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-blush-gradient font-display text-3xl font-semibold text-primary ring-4 ring-white shadow-soft">
+              {(user.name || "?").charAt(0).toUpperCase()}
             </div>
+            <p className="font-display text-lg font-semibold text-ink">{user.name}</p>
+            <p className="max-w-full truncate text-xs text-stone">{user.email}</p>
+          </div>
+
+          <nav className="mt-4 space-y-1">
+            <button className={navBtn(tab === "dashboard")} onClick={() => setTab("dashboard")}>
+              <HiOutlineViewGrid size={18} /> Dashboard
+            </button>
+            <Link to="/orders" className={navBtn(false)}>
+              <HiOutlineClipboardList size={18} /> My Orders
+            </Link>
+            <Link to="/wishlist" className={navBtn(false)}>
+              <HiOutlineHeart size={18} /> Wishlist
+            </Link>
+            <button className={navBtn(tab === "settings")} onClick={() => setTab("settings")}>
+              <HiOutlineCog size={18} /> Settings
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-red-50"
+            >
+              <HiOutlineLogout size={18} /> Log Out
+            </button>
+          </nav>
+        </aside>
+
+        {/* ── Content ── */}
+        <section className="lg:col-span-3">
+          {tab === "dashboard" && (
             <div>
-              <label className="block text-xs font-medium text-stone mb-1.5">Email</label>
-              <input
-                required
-                type="email"
-                value={profileForm.email}
-                onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                placeholder="Email"
-                className={inputClass}
-              />
+              <h1 className="font-display text-3xl font-medium text-ink md:text-4xl">
+                Welcome back, {firstName}! <span className="text-2xl">👋</span>
+              </h1>
+              <p className="mb-8 mt-1 text-sm text-stone">
+                Here's what's happening with your account. Member since {memberSince}.
+              </p>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <StatCard value={stats.count} label="Total Orders" />
+                <StatCard value={`${currency} ${stats.spent.toLocaleString()}`} label="Total Spent" />
+                <StatCard value={stats.wishlist} label="Wishlist Items" />
+              </div>
+
+              <div className="mt-8 rounded-3xl border border-border bg-white p-5 shadow-card md:p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-display text-xl font-semibold text-ink">Recent Orders</h2>
+                  <Link
+                    to="/orders"
+                    className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    View All <HiArrowRight size={12} />
+                  </Link>
+                </div>
+
+                {recent.length === 0 ? (
+                  <div className="py-8 text-center">
+                    <p className="mb-4 text-sm text-stone">You haven't placed any orders yet.</p>
+                    <Link to="/shop" className="btn-rose !py-2.5 text-sm">
+                      Start Shopping <HiArrowRight />
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {recent.map((o) => {
+                      const first = Array.isArray(o.items) ? o.items[0] : null;
+                      const more = Array.isArray(o.items) ? o.items.length - 1 : 0;
+                      return (
+                        <div key={o.id} className="flex flex-wrap items-center gap-4 py-4">
+                          {first?.image ? (
+                            <img
+                              src={cldImage(first.image, { w: 120, h: 150, crop: "fill" })}
+                              alt={first.name}
+                              loading="lazy"
+                              className="h-16 w-14 shrink-0 rounded-xl bg-blush object-cover"
+                            />
+                          ) : (
+                            <div className="h-16 w-14 shrink-0 rounded-xl bg-blush" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-1 font-display text-sm font-semibold text-ink">
+                              {first?.name || "Order"}
+                              {more > 0 && <span className="font-body text-stone"> +{more} more</span>}
+                            </p>
+                            <p className="text-xs text-stone">
+                              {shortId(o.id)} · {new Date(o.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                            </p>
+                            <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusChip(o.status)}`}>
+                              {o.status}
+                            </span>
+                          </div>
+                          <span className="text-sm font-bold text-primary">
+                            {currency} {o.amount?.toLocaleString()}
+                          </span>
+                          <Link to="/orders" className="btn-outline-rose !px-4 !py-2 text-xs">
+                            Track Order
+                          </Link>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-          <button
-            type="submit"
-            disabled={savingProfile}
-            className="bg-primary text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors disabled:opacity-60"
-          >
-            {savingProfile ? "Saving…" : "Save changes"}
-          </button>
-        </form>
-      </div>
+          )}
 
-      {/* Change password */}
-      <div className="bg-white border border-border rounded-2xl shadow-card p-6 mb-6">
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center">
-            <HiOutlineLockClosed className="text-stone" size={18} />
-          </div>
-          <div>
-            <p className="font-display font-semibold">Change password</p>
-            <p className="text-xs text-stone">Minimum 8 characters</p>
-          </div>
-        </div>
+          {tab === "settings" && (
+            <div>
+              <h1 className="font-display text-3xl font-medium text-ink md:text-4xl">Settings</h1>
+              <p className="mb-8 mt-1 text-sm text-stone">Update your details and password.</p>
 
-        <form onSubmit={handlePassword} className="space-y-4">
-          <input
-            required
-            type="password"
-            value={passwordForm.currentPassword}
-            onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-            placeholder="Current password"
-            className={inputClass}
-          />
-          <input
-            required
-            type="password"
-            value={passwordForm.newPassword}
-            onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-            placeholder="New password"
-            className={inputClass}
-          />
-          <input
-            required
-            type="password"
-            value={passwordForm.confirm}
-            onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-            placeholder="Confirm new password"
-            className={inputClass}
-          />
-          <button
-            type="submit"
-            disabled={savingPassword}
-            className="bg-primary text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-primaryDark transition-colors disabled:opacity-60"
-          >
-            {savingPassword ? "Updating…" : "Update password"}
-          </button>
-        </form>
-      </div>
+              {/* Profile info */}
+              <div className="mb-6 rounded-3xl border border-border bg-white p-6 shadow-card">
+                <div className="mb-5 flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primaryLight">
+                    <HiOutlineUser className="text-primary" size={18} />
+                  </div>
+                  <p className="font-display text-lg font-semibold text-ink">Personal details</p>
+                </div>
+                <form onSubmit={handleProfile} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone" htmlFor="pf-name">
+                        Full name
+                      </label>
+                      <input
+                        id="pf-name"
+                        required
+                        value={profileForm.name}
+                        onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                        placeholder="Full name"
+                        className="yuna-input"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone" htmlFor="pf-email">
+                        Email
+                      </label>
+                      <input
+                        id="pf-email"
+                        required
+                        type="email"
+                        value={profileForm.email}
+                        onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                        placeholder="Email"
+                        className="yuna-input"
+                      />
+                    </div>
+                  </div>
+                  <button type="submit" disabled={savingProfile} className="btn-rose !py-2.5 text-sm">
+                    {savingProfile ? "Saving…" : "Save changes"}
+                  </button>
+                </form>
+              </div>
 
-      {/* Sign out */}
-      <div className="bg-white border border-border rounded-2xl shadow-card p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-display font-semibold">Sign out</p>
-            <p className="text-xs text-stone mt-0.5">You'll need to sign back in to place orders</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 border border-border rounded-xl px-4 py-2.5 text-sm font-semibold text-danger hover:bg-red-50 hover:border-red-200 transition-colors"
-          >
-            <HiOutlineLogout size={16} /> Sign out
-          </button>
-        </div>
+              {/* Change password */}
+              <div className="rounded-3xl border border-border bg-white p-6 shadow-card">
+                <div className="mb-5 flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primaryLight">
+                    <HiOutlineLockClosed className="text-primary" size={18} />
+                  </div>
+                  <div>
+                    <p className="font-display text-lg font-semibold text-ink">Change password</p>
+                    <p className="text-xs text-stone">Minimum 8 characters</p>
+                  </div>
+                </div>
+                <form onSubmit={handlePassword} className="space-y-4">
+                  <input
+                    required
+                    type="password"
+                    value={passwordForm.currentPassword}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                    placeholder="Current password"
+                    className="yuna-input"
+                  />
+                  <input
+                    required
+                    type="password"
+                    value={passwordForm.newPassword}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                    placeholder="New password"
+                    className="yuna-input"
+                  />
+                  <input
+                    required
+                    type="password"
+                    value={passwordForm.confirm}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
+                    placeholder="Confirm new password"
+                    className="yuna-input"
+                  />
+                  <button type="submit" disabled={savingPassword} className="btn-rose !py-2.5 text-sm">
+                    {savingPassword ? "Updating…" : "Update password"}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
