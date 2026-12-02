@@ -35,6 +35,10 @@ const statusChip = (status) => {
   }
 };
 
+// Set this to a real coupon code from Admin > Coupons to show the promo banner. Empty = banner hidden.
+const PROMO_CODE = "";
+const PROMO_TEXT = "Get 15% OFF your next order";
+
 const shortId = (id = "") => `#${String(id).slice(0, 8).toUpperCase()}`;
 
 const StatCard = ({ value, label }) => (
@@ -257,7 +261,7 @@ const Profile = () => {
                           <span className="text-sm font-bold text-primary">
                             {currency} {o.amount?.toLocaleString()}
                           </span>
-                          <Link to="/orders" className="btn-outline-rose !px-4 !py-2 text-xs">
+                          <Link to="/track" className="btn-outline-rose !px-4 !py-2 text-xs">
                             Track Order
                           </Link>
                         </div>
@@ -266,6 +270,20 @@ const Profile = () => {
                   </div>
                 )}
               </div>
+
+              {PROMO_CODE && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-blush-gradient p-6 shadow-card">
+                  <div>
+                    <p className="font-display text-xl font-semibold text-ink">{PROMO_TEXT}</p>
+                    <p className="mt-1 text-xs text-stone">
+                      Use code <span className="font-bold text-primary">{PROMO_CODE}</span> at checkout.
+                    </p>
+                  </div>
+                  <Link to="/shop" className="btn-rose !py-2.5 text-sm">
+                    Shop Now <HiArrowRight />
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
