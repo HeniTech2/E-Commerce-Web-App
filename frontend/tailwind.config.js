@@ -15,6 +15,7 @@ export default {
         primaryLight: "#FDEAF1",
         accent: "#F4B6CB",
         blush: "#FFF1F5",
+        blush2: "#FBDDE7",
         rose2: "#F9C9D9",
         plum: "#8E3B64",
         success: "#2F9E6B",
@@ -34,7 +35,11 @@ export default {
       boxShadow: {
         card: "0 2px 10px -2px rgba(214, 97, 138, 0.10), 0 1px 3px rgba(214, 97, 138, 0.08)",
         cardHover: "0 12px 28px -8px rgba(214, 97, 138, 0.28), 0 4px 8px -4px rgba(214, 97, 138, 0.12)",
+        soft: "0 4px 14px -4px rgba(214, 97, 138, 0.30)",
         dropdown: "0 14px 32px -8px rgba(142, 59, 100, 0.22)",
+      },
+      backgroundImage: {
+        "blush-gradient": "linear-gradient(135deg, #FFF1F5 0%, #FBDDE7 60%, #F9C9D9 100%)",
       },
       borderRadius: {
         xl: "1rem",
