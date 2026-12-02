@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600&family=Dancing+Script:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -6,15 +6,15 @@
 
 /* ── Admin theme CSS variables (defaults — overridden at runtime by ThemeContext) ── */
 :root {
-  --admin-primary: #4f46e5;
-  --admin-accent: #a5b4fc;
-  --admin-sidebar-bg: #0f172a;
+  --admin-primary: #c85a7c;
+  --admin-accent: #f2a9bd;
+  --admin-sidebar-bg: #4a3a45;
   --admin-sidebar-text: #ffffff;
-  --admin-dash-bg: #f8fafc;
+  --admin-dash-bg: #fdf2f4;
   --admin-card-bg: #ffffff;
   --admin-font: Inter;
   --admin-font-size: 14px;
-  --admin-radius: 12px;
+  --admin-radius: 16px;
   --admin-bg-image: none;
 }
 
@@ -27,20 +27,34 @@ html {
 }
 
 body {
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: #fdf2f4;
+  background-image: linear-gradient(180deg, #fff8f9 0%, #fdf2f4 45%, #fbe4ea 100%);
+  background-attachment: fixed;
+  color: #3b2a33;
   font-family: "Inter", sans-serif;
 }
 
 .font-display {
-  font-family: "Plus Jakarta Sans", sans-serif;
+  font-family: "Playfair Display", Georgia, serif;
+}
+.font-script {
+  font-family: "Dancing Script", cursive;
 }
 .font-mono {
   font-family: "JetBrains Mono", monospace;
 }
 
+/* ── Yuna headings: serif, slightly tight ── */
+h1,
+h2,
+h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+/* ── Price / badges ── */
 .price-tag {
-  background: #0f172a;
+  background: #c85a7c;
   color: #ffffff;
   border-radius: 999px;
 }
@@ -52,13 +66,13 @@ body {
   border-radius: 50%;
 }
 .stock-in {
-  background: #16a34a;
+  background: #4caf7a;
 }
 .stock-low {
-  background: #d97706;
+  background: #e8a04c;
 }
 .stock-out {
-  background: #dc2626;
+  background: #d9534f;
 }
 
 .stamp {
@@ -76,28 +90,135 @@ body {
   background-image: none;
 }
 
+/* ── Cards ── */
 .card-hover {
   transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 .card-hover:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow:
+    0 10px 24px -6px rgba(200, 90, 124, 0.18),
+    0 4px 8px -4px rgba(200, 90, 124, 0.1);
 }
 
+.yuna-card {
+  background: #ffffff;
+  border: 1px solid #f6dce3;
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 8px 0 rgba(200, 90, 124, 0.06);
+}
+
+.yuna-glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(246, 220, 227, 0.9);
+}
+
+/* ── Buttons ── */
+.btn-rose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: linear-gradient(135deg, #d4688a 0%, #c85a7c 100%);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.7rem 1.5rem;
+  box-shadow: 0 6px 16px -6px rgba(200, 90, 124, 0.5);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+.btn-rose:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+.btn-rose:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-outline-rose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: #ffffff;
+  color: #c85a7c;
+  font-weight: 600;
+  border: 1px solid #f2a9bd;
+  border-radius: 999px;
+  padding: 0.7rem 1.5rem;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.btn-outline-rose:hover {
+  background: #fbe4ea;
+  border-color: #c85a7c;
+}
+
+/* ── Chips / pills ── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #fbe4ea;
+  color: #c85a7c;
+}
+
+/* ── Inputs ── */
+.yuna-input {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #f6dce3;
+  border-radius: 0.875rem;
+  padding: 0.65rem 0.9rem;
+  color: #3b2a33;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.yuna-input::placeholder {
+  color: #b9a5ae;
+}
+.yuna-input:focus {
+  outline: none;
+  border-color: #c85a7c;
+  box-shadow: 0 0 0 3px rgba(200, 90, 124, 0.15);
+}
+
+/* ── Scrollbar ── */
 ::-webkit-scrollbar {
   width: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #ffffff;
+  background: #fdf2f4;
 }
 ::-webkit-scrollbar-thumb {
-  background: #e2e8f0;
+  background: #f2a9bd;
   border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c85a7c;
+}
+
+::selection {
+  background: #f2a9bd;
+  color: #3b2a33;
 }
 
 :focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid #c85a7c;
   outline-offset: 2px;
 }
 

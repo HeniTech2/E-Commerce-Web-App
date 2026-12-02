@@ -8,31 +8,30 @@ export const SF_DEFAULTS = {
   storefrontBgUrl: "",
   storefrontBgOverlay: 0.35,
   // colors & fonts
-  sfPrimaryColor: "#4F46E5",
+  sfPrimaryColor: "#C85A7C",
   sfFontFamily: "Inter",
   // announcement bar
   announcementEnabled: false,
-  announcementText: "Free shipping on orders over 500 ETB 🎉",
-  announcementBg: "#4F46E5",
+  announcementText: "Get 20% off your first order — use code YUNA20",
+  announcementBg: "#C85A7C",
   announcementColor: "#FFFFFF",
   // hero
-  heroTitle: "Everything from the market,",
-  heroTitleAccent: "nothing like the market.",
-  heroSubtitle:
-    "Hand-picked goods from Merkato's stalls — habesha wear, coffee ceremony sets, jewelry and leatherwork — shipped across Ethiopia and beyond.",
-  heroBadge: "Addis Ababa · New for 2026",
-  heroPrimaryBtn: "Browse products",
+  heroTitle: "Discover Your",
+  heroTitleAccent: "Perfect Style",
+  heroSubtitle: "Fashion, beauty and more — all in one place.",
+  heroBadge: "",
+  heroPrimaryBtn: "Shop Now",
   heroSecondaryBtn: "Our story",
   heroBannerUrl: "",
   // sections
-  featuredTitle: "Best pickings this week",
-  categoryTitle: "Browse by category",
+  featuredTitle: "Best Sellers",
+  categoryTitle: "Shop by Category",
 
   // ── Navbar ───────────────────────────────────────────────
   navBg: "#FFFFFF",
-  navText: "#1C1917",
-  navLinkColor: "#1C1917",
-  navLinkHover: "#4F46E5",
+  navText: "#3B2A33",
+  navLinkColor: "#3B2A33",
+  navLinkHover: "#C85A7C",
 
   // ── Per-section backgrounds ──────────────────────────────
   heroSectionBg: "",
@@ -47,9 +46,44 @@ export const SF_DEFAULTS = {
   newsletterSectionColor: "",
 };
 
+// Old Marqato (indigo) defaults. If the database or the browser cache still
+// holds one of these exact values, it is treated as "not customised" so the
+// new Yuna default is used instead. Anything the admin really changed is kept.
+const LEGACY_DEFAULTS = {
+  sfPrimaryColor: ["#4F46E5"],
+  announcementBg: ["#4F46E5"],
+  announcementText: ["Free shipping on orders over 500 ETB 🎉"],
+  navText: ["#1C1917"],
+  navLinkColor: ["#1C1917"],
+  navLinkHover: ["#4F46E5"],
+  heroTitle: ["Everything from the market,"],
+  heroTitleAccent: ["nothing like the market."],
+  heroSubtitle: [
+    "Hand-picked goods from Merkato's stalls — habesha wear, coffee ceremony sets, jewelry and leatherwork — shipped across Ethiopia and beyond.",
+  ],
+  heroBadge: ["Addis Ababa · New for 2026"],
+  heroPrimaryBtn: ["Browse products"],
+  featuredTitle: ["Best pickings this week"],
+  categoryTitle: ["Browse by category"],
+};
+
+const stripLegacy = (settings = {}) => {
+  const clean = { ...settings };
+  Object.entries(LEGACY_DEFAULTS).forEach(([key, oldValues]) => {
+    const current = clean[key];
+    if (
+      typeof current === "string" &&
+      oldValues.some((v) => v.toLowerCase() === current.toLowerCase())
+    ) {
+      delete clean[key];
+    }
+  });
+  return clean;
+};
+
 // The last settings are remembered in the browser, so the shop shows your own
 // colours and hero text immediately instead of flashing the defaults first.
-const THEME_CACHE_KEY = "marqato_theme_cache_v1";
+const THEME_CACHE_KEY = "marqato_theme_cache_v2";
 
 const readThemeCache = () => {
   try {
@@ -61,16 +95,19 @@ const readThemeCache = () => {
   }
 };
 
-const buildTheme = (settings) => ({
-  ...SF_DEFAULTS,
-  ...settings,
-  storefrontBgOverlay: parseFloat(
-    settings.storefrontBgOverlay ?? SF_DEFAULTS.storefrontBgOverlay
-  ),
-  announcementEnabled:
-    settings.announcementEnabled === "true" ||
-    settings.announcementEnabled === true,
-});
+const buildTheme = (rawSettings) => {
+  const settings = stripLegacy(rawSettings);
+  return {
+    ...SF_DEFAULTS,
+    ...settings,
+    storefrontBgOverlay: parseFloat(
+      settings.storefrontBgOverlay ?? SF_DEFAULTS.storefrontBgOverlay
+    ),
+    announcementEnabled:
+      settings.announcementEnabled === "true" ||
+      settings.announcementEnabled === true,
+  };
+};
 
 export const StorefrontThemeProvider = ({ children }) => {
   const [sfTheme, setSfTheme] = useState(() => {
