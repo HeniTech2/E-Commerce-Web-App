@@ -5,14 +5,32 @@ import {
   HiArrowRight,
   HiArrowLeft,
   HiOutlineTruck,
+  HiOutlineLightningBolt,
   HiOutlineLockClosed,
 } from "react-icons/hi";
 import { ShopContext, currency, cbeBankDetails } from "../context/ShopContext";
-import { placeOrderCOD, placeOrderChapa, placeOrderCBE, redeemCoupon } from "../api";
+import { placeOrderCOD, placeOrderChapa, placeOrderCBE, redeemCoupon, getAddresses, saveAddress } from "../api";
 import { cldImage } from "../lib/cloudinary";
+import { SHIPPING_METHODS, getShippingMethod } from "../lib/shipping";
 
-const DELIVERY_FEE = 150;
 const STEPS = ["Shipping", "Payment", "Review"];
+
+const Radio = ({ on }) => (
+  <span
+    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+      on ? "border-primary" : "border-border"
+    }`}
+  >
+    {on && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+  </span>
+);
+
+const optionClass = (selected) =>
+  `flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-all ${
+    selected
+      ? "border-primary bg-primaryLight/60 ring-2 ring-primary/15"
+      : "border-border bg-white hover:border-primary/40"
+  }`;
 
 const Checkout = () => {
   const { cartItems, cartTotal, clearCart, userId, paymentProviders, token, coupon, discount } = useContext(ShopContext);
@@ -26,6 +44,10 @@ const Checkout = () => {
   const [cbeProof, setCbeProof] = useState(null);
   const [cbeProofPreview, setCbeProofPreview] = useState("");
   const [copied, setCopied] = useState(false);
+  const [shippingId, setShippingId] = useState(SHIPPING_METHODS[0].id);
+  const [addresses, setAddresses] = useState([]); // saved addresses from the profile
+  const [selectedAddressId, setSelectedAddressId] = useState(null); // null = typing a new address
+  const [saveNew, setSaveNew] = useState(true);
 
   // Set to true right before the cart is cleared after a successful order,
   // so the "empty cart → /cart" redirect below doesn't fight the success page.
@@ -41,6 +63,22 @@ const Checkout = () => {
       if (cbeProofPreview) URL.revokeObjectURL(cbeProofPreview);
     };
   }, [cbeProofPreview]);
+
+  // Load the customer's saved addresses and pre-select the default one.
+  useEffect(() => {
+    if (!token || !userId) return;
+    getAddresses()
+      .then((d) => {
+        if (!d.success || !Array.isArray(d.addresses)) return;
+        setAddresses(d.addresses);
+        const first = d.addresses.find((a) => a.isDefault) || d.addresses[0];
+        if (first) {
+          setSelectedAddressId(first.id);
+          setForm((f) => ({ ...f, name: first.name, phone: first.phone, address: first.street, city: first.city }));
+        }
+      })
+      .catch(() => {});
+  }, [token, userId]);
 
   if (cartItems.length === 0) return null;
 
@@ -91,7 +129,19 @@ const Checkout = () => {
   }
 
   const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const shipping = getShippingMethod(shippingId);
+  const DELIVERY_FEE = shipping.fee;
   const total = cartTotal - discount + DELIVERY_FEE;
+
+  const pickAddress = (a) => {
+    setSelectedAddressId(a.id);
+    setForm((f) => ({ ...f, name: a.name, phone: a.phone, address: a.street, city: a.city }));
+  };
+
+  const pickNew = () => {
+    setSelectedAddressId(null);
+    setForm({ name: "", phone: "", address: "", city: "Addis Ababa" });
+  };
 
   const handleCbeProofChange = (e) => {
     const file = e.target.files?.[0];
@@ -116,6 +166,25 @@ const Checkout = () => {
       return;
     }
     setError("");
+
+    // Offer to remember a new address for next time (never blocks checkout).
+    if (selectedAddressId === null && saveNew && addresses.length < 5) {
+      saveAddress({
+        name: form.name,
+        phone: form.phone,
+        street: form.address,
+        city: form.city,
+        isDefault: addresses.length === 0,
+      })
+        .then((d) => {
+          if (d.success && Array.isArray(d.addresses) && d.addresses.length > 0) {
+            setAddresses(d.addresses);
+            setSelectedAddressId(d.addresses[d.addresses.length - 1].id);
+          }
+        })
+        .catch(() => {});
+    }
+
     setStep(2);
   };
 
@@ -139,7 +208,7 @@ const Checkout = () => {
         quantity: qty,
       }));
 
-      const address = { name: form.name, phone: form.phone, street: form.address, city: form.city };
+      const address = { name: form.name, phone: form.phone, street: form.address, city: form.city, deliveryMethod: shipping.id };
       const amount = cartTotal - discount + DELIVERY_FEE;
 
       if (method?.id === "chapa") {
@@ -248,39 +317,82 @@ const Checkout = () => {
             <div className="space-y-6">
               <div className={card}>
                 <h2 className="mb-4 font-display text-lg font-semibold text-ink">Shipping Address</h2>
-                <div className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className={label} htmlFor="ck-name">Full name</label>
-                      <input id="ck-name" required value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" className="yuna-input" />
+
+                {addresses.length > 0 && (
+                  <div className="mb-4 space-y-3">
+                    {addresses.map((a) => (
+                      <button key={a.id} type="button" onClick={() => pickAddress(a)} className={optionClass(selectedAddressId === a.id)}>
+                        <Radio on={selectedAddressId === a.id} />
+                        <span className="flex-1">
+                          <span className="block text-sm font-semibold text-ink">
+                            {a.name}
+                            {a.isDefault && (
+                              <span className="ml-2 rounded-full bg-primaryLight px-2 py-0.5 text-[10px] font-semibold text-primary">Default</span>
+                            )}
+                          </span>
+                          <span className="block text-xs text-stone">{a.phone}</span>
+                          <span className="block text-xs text-stone">{a.street}, {a.city}</span>
+                        </span>
+                      </button>
+                    ))}
+                    {addresses.length < 5 && (
+                      <button type="button" onClick={pickNew} className={optionClass(selectedAddressId === null)}>
+                        <Radio on={selectedAddressId === null} />
+                        <span className="text-sm font-semibold text-ink">Use a different address</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {selectedAddressId === null && (
+                  <div className="space-y-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className={label} htmlFor="ck-name">Full name</label>
+                        <input id="ck-name" required value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" className="yuna-input" />
+                      </div>
+                      <div>
+                        <label className={label} htmlFor="ck-phone">Phone</label>
+                        <input id="ck-phone" required value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="09xx xxx xxx" className="yuna-input" />
+                      </div>
                     </div>
                     <div>
-                      <label className={label} htmlFor="ck-phone">Phone</label>
-                      <input id="ck-phone" required value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="09xx xxx xxx" className="yuna-input" />
+                      <label className={label} htmlFor="ck-address">Street address / Kebele</label>
+                      <input id="ck-address" required value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Street address / Kebele" className="yuna-input" />
                     </div>
+                    <div>
+                      <label className={label} htmlFor="ck-city">City</label>
+                      <input id="ck-city" required value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="City" className="yuna-input" />
+                    </div>
+                    {addresses.length < 5 && (
+                      <label className="flex items-center gap-2 text-sm text-ink2">
+                        <input type="checkbox" checked={saveNew} onChange={(e) => setSaveNew(e.target.checked)} />
+                        Save this address for my next order
+                      </label>
+                    )}
                   </div>
-                  <div>
-                    <label className={label} htmlFor="ck-address">Street address / Kebele</label>
-                    <input id="ck-address" required value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Street address / Kebele" className="yuna-input" />
-                  </div>
-                  <div>
-                    <label className={label} htmlFor="ck-city">City</label>
-                    <input id="ck-city" required value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="City" className="yuna-input" />
-                  </div>
-                </div>
+                )}
               </div>
 
               <div className={card}>
                 <h2 className="mb-4 font-display text-lg font-semibold text-ink">Shipping Method</h2>
-                <div className="flex items-center gap-3 rounded-xl border border-primary bg-primaryLight/60 p-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-primary">
-                    <HiOutlineTruck size={20} />
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-ink">Standard Delivery</p>
-                    <p className="text-xs text-stone">2–5 days, Addis Ababa</p>
-                  </div>
-                  <span className="text-sm font-semibold text-ink">{currency} {DELIVERY_FEE}</span>
+                <div className="space-y-3">
+                  {SHIPPING_METHODS.map((m) => {
+                    const selected = shippingId === m.id;
+                    const Icon = m.id === "express" ? HiOutlineLightningBolt : HiOutlineTruck;
+                    return (
+                      <button key={m.id} type="button" onClick={() => setShippingId(m.id)} className={`${optionClass(selected)} items-center`}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-primary">
+                          <Icon size={20} />
+                        </span>
+                        <span className="flex-1">
+                          <span className="block text-sm font-semibold text-ink">{m.name}</span>
+                          <span className="block text-xs text-stone">{m.note}</span>
+                        </span>
+                        <span className="text-sm font-semibold text-ink">{currency} {m.fee}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -365,6 +477,7 @@ const Checkout = () => {
                 </div>
                 <p className="text-sm text-ink2">{form.name} · {form.phone}</p>
                 <p className="text-sm text-stone">{form.address}, {form.city}</p>
+                <p className="mt-1 text-xs text-stone">{shipping.name} · {currency} {shipping.fee}</p>
               </div>
 
               <div className={`${card} mb-6`}>
@@ -510,7 +623,7 @@ const Checkout = () => {
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-stone">Delivery</span>
+              <span className="text-stone">Delivery · {shipping.name.split(" ")[0]}</span>
               <span className="text-ink">{currency} {DELIVERY_FEE}</span>
             </div>
             <div className="flex justify-between border-t border-border pt-3 text-base font-bold text-ink">

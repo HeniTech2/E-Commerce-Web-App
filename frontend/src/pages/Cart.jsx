@@ -10,8 +10,10 @@ import {
 } from "react-icons/hi";
 import { cldImage } from "../lib/cloudinary";
 import CouponBox from "../components/CouponBox";
+import { SHIPPING_METHODS } from "../lib/shipping";
 
-const DELIVERY_FEE = 150;
+// The cart estimates delivery at the standard rate; checkout lets the customer pick.
+const DELIVERY_FEE = SHIPPING_METHODS[0].fee;
 
 const Cart = () => {
   const { cartItems, updateQty, removeFromCart, cartTotal, discount, coupon } = useContext(ShopContext);
