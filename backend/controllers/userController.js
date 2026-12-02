@@ -1,6 +1,7 @@
 import validator from "validator";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "crypto";
 import prisma from "../prismaClient.js";
 import { sendContactEmail } from "../utils/mailer.js";
 
@@ -156,4 +157,111 @@ const contactUs = async (req, res) => {
   }
 };
 
-export { loginUser, registerUser, adminLogin, getProfile, updateProfile, changePassword, listUsers, contactUs };
+// ── Saved addresses (stored as a JSON array on the user) ─────────────────────
+// Shape matches what Checkout sends: { id, name, phone, street, city, isDefault }
+const MAX_ADDRESSES = 5;
+const clean = (v, max = 120) => String(v ?? "").trim().slice(0, max);
+const readAddresses = (user) => (Array.isArray(user?.addresses) ? user.addresses : []);
+
+const listAddresses = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.body.userId }, select: { addresses: true } });
+    if (!user) return res.json({ success: false, message: "User not found" });
+    res.json({ success: true, addresses: readAddresses(user) });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+const saveAddress = async (req, res) => {
+  try {
+    const { userId, id, name, phone, street, city, isDefault } = req.body;
+    if (!clean(name) || !clean(phone, 30) || !clean(street) || !clean(city)) {
+      return res.json({ success: false, message: "Name, phone, street and city are required" });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { addresses: true } });
+    if (!user) return res.json({ success: false, message: "User not found" });
+
+    let list = readAddresses(user);
+    const data = { name: clean(name), phone: clean(phone, 30), street: clean(street, 200), city: clean(city) };
+    let addressId = id;
+
+    if (id) {
+      const index = list.findIndex((a) => a.id === id);
+      if (index === -1) return res.json({ success: false, message: "Address not found" });
+      list[index] = { ...list[index], ...data };
+    } else {
+      if (list.length >= MAX_ADDRESSES) {
+        return res.json({ success: false, message: `You can save up to ${MAX_ADDRESSES} addresses` });
+      }
+      addressId = randomUUID();
+      list.push({ id: addressId, ...data, isDefault: false });
+    }
+
+    // The first address, or one the customer marks as default, becomes the default.
+    if (isDefault === true || list.length === 1) {
+      list = list.map((a) => ({ ...a, isDefault: a.id === addressId }));
+    }
+
+    await prisma.user.update({ where: { id: userId }, data: { addresses: list } });
+    res.json({ success: true, addresses: list });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+const setDefaultAddress = async (req, res) => {
+  try {
+    const { userId, id } = req.body;
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { addresses: true } });
+    if (!user) return res.json({ success: false, message: "User not found" });
+
+    const list = readAddresses(user);
+    if (!list.some((a) => a.id === id)) return res.json({ success: false, message: "Address not found" });
+
+    const next = list.map((a) => ({ ...a, isDefault: a.id === id }));
+    await prisma.user.update({ where: { id: userId }, data: { addresses: next } });
+    res.json({ success: true, addresses: next });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+const removeAddress = async (req, res) => {
+  try {
+    const { userId, id } = req.body;
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { addresses: true } });
+    if (!user) return res.json({ success: false, message: "User not found" });
+
+    let list = readAddresses(user).filter((a) => a.id !== id);
+    // If the default was removed, promote the first remaining address.
+    if (list.length > 0 && !list.some((a) => a.isDefault)) {
+      list = list.map((a, i) => ({ ...a, isDefault: i === 0 }));
+    }
+
+    await prisma.user.update({ where: { id: userId }, data: { addresses: list } });
+    res.json({ success: true, addresses: list });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+export {
+  loginUser,
+  registerUser,
+  adminLogin,
+  getProfile,
+  updateProfile,
+  changePassword,
+  listUsers,
+  contactUs,
+  listAddresses,
+  saveAddress,
+  setDefaultAddress,
+  removeAddress,
+};

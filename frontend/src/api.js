@@ -216,3 +216,17 @@ export const setMessageStatus = (id, status) =>
   api("/api/message/status", { method: "POST", body: JSON.stringify({ id, status }) });
 export const removeMessage = (id) =>
   api("/api/message/remove", { method: "POST", body: JSON.stringify({ id }) });
+
+// ── Saved addresses (customer) ───────────────────────────────────────────────
+export const getAddresses = () =>
+  api("/api/user/address/list", { method: "POST", body: JSON.stringify({}) });
+export const saveAddress = (address) =>
+  api("/api/user/address/save", { method: "POST", body: JSON.stringify(address) });
+export const setDefaultAddress = (id) =>
+  api("/api/user/address/default", { method: "POST", body: JSON.stringify({ id }) });
+export const removeAddress = (id) =>
+  api("/api/user/address/remove", { method: "POST", body: JSON.stringify({ id }) });
+
+// ── My reviews (customer) ────────────────────────────────────────────────────
+export const getMyReviews = () =>
+  api("/api/review/mine", { method: "POST", body: JSON.stringify({}) });

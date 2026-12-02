@@ -9,11 +9,17 @@ import {
   HiOutlineLogout,
   HiOutlineLockClosed,
   HiOutlineUser,
+  HiOutlineLocationMarker,
+  HiOutlineCreditCard,
+  HiOutlineStar,
   HiArrowRight,
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
 import { api, updateProfile, changePassword } from "../api";
 import { cldImage } from "../lib/cloudinary";
+import AddressesTab from "../components/profile/AddressesTab";
+import PaymentMethodsTab from "../components/profile/PaymentMethodsTab";
+import ReviewsTab from "../components/profile/ReviewsTab";
 
 const statusChip = (status) => {
   switch (status) {
@@ -42,7 +48,7 @@ const Profile = () => {
   const { token, userId, logout, orders, reloadOrders, wishlist } = useContext(ShopContext);
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState("dashboard"); // dashboard | settings
+  const [tab, setTab] = useState("dashboard"); // dashboard | addresses | payments | reviews | settings
   const [user, setUser] = useState(null);
   const [profileForm, setProfileForm] = useState({ name: "", email: "" });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
@@ -163,6 +169,15 @@ const Profile = () => {
             <Link to="/wishlist" className={navBtn(false)}>
               <HiOutlineHeart size={18} /> Wishlist
             </Link>
+            <button className={navBtn(tab === "addresses")} onClick={() => setTab("addresses")}>
+              <HiOutlineLocationMarker size={18} /> Addresses
+            </button>
+            <button className={navBtn(tab === "payments")} onClick={() => setTab("payments")}>
+              <HiOutlineCreditCard size={18} /> Payment Methods
+            </button>
+            <button className={navBtn(tab === "reviews")} onClick={() => setTab("reviews")}>
+              <HiOutlineStar size={18} /> Reviews
+            </button>
             <button className={navBtn(tab === "settings")} onClick={() => setTab("settings")}>
               <HiOutlineCog size={18} /> Settings
             </button>
@@ -253,6 +268,10 @@ const Profile = () => {
               </div>
             </div>
           )}
+
+          {tab === "addresses" && <AddressesTab defaultName={user.name} />}
+          {tab === "payments" && <PaymentMethodsTab />}
+          {tab === "reviews" && <ReviewsTab />}
 
           {tab === "settings" && (
             <div>

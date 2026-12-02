@@ -56,6 +56,38 @@ const productReviews = async (req, res) => {
   }
 };
 
+// Customer: my own reviews (any status) with the product name and photo
+const myReviews = async (req, res) => {
+  try {
+    const reviews = await prisma.review.findMany({
+      where: { userId: req.body.userId },
+      orderBy: { createdAt: "desc" },
+    });
+    const products = await prisma.product.findMany({
+      where: { id: { in: reviews.map((r) => r.productId) } },
+      select: { id: true, name: true, image: true },
+    });
+    const byId = Object.fromEntries(products.map((p) => [p.id, p]));
+    res.json({
+      success: true,
+      reviews: reviews.map((r) => ({
+        id: r.id,
+        productId: r.productId,
+        productName: byId[r.productId]?.name || "Deleted product",
+        productImage: byId[r.productId]?.image?.[0] || "",
+        rating: r.rating,
+        comment: r.comment,
+        status: r.status,
+        reply: r.reply,
+        createdAt: r.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
 // Admin: every review with the product name
 const listReviews = async (req, res) => {
   try {
@@ -113,4 +145,4 @@ const removeReview = async (req, res) => {
   }
 };
 
-export { addReview, productReviews, listReviews, setReviewStatus, replyToReview, removeReview };
+export { addReview, myReviews, productReviews, listReviews, setReviewStatus, replyToReview, removeReview };

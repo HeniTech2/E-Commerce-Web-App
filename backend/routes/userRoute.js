@@ -8,6 +8,10 @@ import {
   changePassword,
   listUsers,
   contactUs,
+  listAddresses,
+  saveAddress,
+  setDefaultAddress,
+  removeAddress,
 } from "../controllers/userController.js";
 import adminAuth from "../middleware/adminAuth.js";
 import authUser from "../middleware/auth.js";
@@ -20,6 +24,10 @@ userRouter.post("/admin", adminLogin);
 userRouter.post("/profile/get", authUser, getProfile);
 userRouter.post("/profile", authUser, updateProfile);
 userRouter.post("/password", authUser, changePassword);
+userRouter.post("/address/list", authUser, listAddresses);
+userRouter.post("/address/save", authUser, saveAddress);
+userRouter.post("/address/default", authUser, setDefaultAddress);
+userRouter.post("/address/remove", authUser, removeAddress);
 userRouter.get("/list", adminAuth, listUsers);
 userRouter.post("/contact", contactUs);
 
