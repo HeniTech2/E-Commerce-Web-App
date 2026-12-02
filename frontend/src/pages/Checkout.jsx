@@ -8,14 +8,14 @@ import {
   HiOutlineLockClosed,
 } from "react-icons/hi";
 import { ShopContext, currency, cbeBankDetails } from "../context/ShopContext";
-import { placeOrderCOD, placeOrderChapa, placeOrderCBE } from "../api";
+import { placeOrderCOD, placeOrderChapa, placeOrderCBE, redeemCoupon } from "../api";
 import { cldImage } from "../lib/cloudinary";
 
 const DELIVERY_FEE = 150;
 const STEPS = ["Shipping", "Payment", "Review"];
 
 const Checkout = () => {
-  const { cartItems, cartTotal, clearCart, userId, paymentProviders, token } = useContext(ShopContext);
+  const { cartItems, cartTotal, clearCart, userId, paymentProviders, token, coupon, discount } = useContext(ShopContext);
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [method, setMethod] = useState(null);
@@ -91,7 +91,7 @@ const Checkout = () => {
   }
 
   const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const total = cartTotal + DELIVERY_FEE;
+  const total = cartTotal - discount + DELIVERY_FEE;
 
   const handleCbeProofChange = (e) => {
     const file = e.target.files?.[0];
@@ -121,6 +121,7 @@ const Checkout = () => {
 
   const finishOrder = (order) => {
     orderDone.current = true;
+    if (coupon?.code) redeemCoupon(coupon.code).catch(() => {});
     clearCart();
     navigate("/order-success", { state: { order } });
   };
@@ -139,12 +140,13 @@ const Checkout = () => {
       }));
 
       const address = { name: form.name, phone: form.phone, street: form.address, city: form.city };
-      const amount = cartTotal + DELIVERY_FEE;
+      const amount = cartTotal - discount + DELIVERY_FEE;
 
       if (method?.id === "chapa") {
         const data = await placeOrderChapa(userId, items, amount, address);
         if (data.success && data.checkout_url) {
           orderDone.current = true;
+          if (coupon?.code) redeemCoupon(coupon.code).catch(() => {});
           clearCart();
           window.location.href = data.checkout_url;
         } else {
@@ -501,6 +503,12 @@ const Checkout = () => {
               <span className="text-stone">Subtotal</span>
               <span className="text-ink">{currency} {cartTotal.toLocaleString()}</span>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-success">
+                <span>Discount ({coupon?.code})</span>
+                <span>− {currency} {discount.toLocaleString()}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-stone">Delivery</span>
               <span className="text-ink">{currency} {DELIVERY_FEE}</span>

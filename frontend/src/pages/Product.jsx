@@ -19,6 +19,7 @@ import { ShopContext, currency, stockStatus } from "../context/ShopContext";
 import ProductCard from "../components/ProductCard";
 import ProductVideoSection from "../components/ProductVideoSection";
 import { cldImage, cldSrcSet } from "../lib/cloudinary";
+import ProductReviews from "../components/ProductReviews";
 
 const arrowBtn =
   "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-card transition-opacity hover:bg-white md:flex [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
@@ -479,27 +480,7 @@ const ProductView = ({ id }) => {
             </p>
           )}
 
-          {tab === "Reviews" && (
-            <div>
-              {product.rating > 0 ? (
-                <div className="flex items-center gap-4 rounded-2xl border border-border bg-white p-5 shadow-card">
-                  <span className="font-display text-4xl font-semibold text-ink">
-                    {product.rating.toFixed(1)}
-                  </span>
-                  <div>
-                    <Stars value={product.rating} size={18} />
-                    <p className="mt-1 text-xs text-stone">
-                      {product.reviews > 0
-                        ? `Based on ${product.reviews.toLocaleString()} reviews`
-                        : "Average customer rating"}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-stone">No reviews yet.</p>
-              )}
-            </div>
-          )}
+          {tab === "Reviews" && <ProductReviews product={product} />}
 
           {tab === "Shipping & Returns" && (
             <div className="space-y-4">

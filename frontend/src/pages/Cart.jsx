@@ -9,11 +9,12 @@ import {
   HiChevronRight,
 } from "react-icons/hi";
 import { cldImage } from "../lib/cloudinary";
+import CouponBox from "../components/CouponBox";
 
 const DELIVERY_FEE = 150;
 
 const Cart = () => {
-  const { cartItems, updateQty, removeFromCart, cartTotal } = useContext(ShopContext);
+  const { cartItems, updateQty, removeFromCart, cartTotal, discount, coupon } = useContext(ShopContext);
   const navigate = useNavigate();
 
   const handleRemove = (id, size, name) => {
@@ -142,6 +143,7 @@ const Cart = () => {
         {/* Summary */}
         <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
           <h2 className="mb-5 font-display text-xl font-semibold text-ink">Order Summary</h2>
+          <CouponBox />
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-stone">Subtotal</span>
@@ -149,6 +151,12 @@ const Cart = () => {
                 {currency} {cartTotal.toLocaleString()}
               </span>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-success">
+                <span>Discount ({coupon?.code})</span>
+                <span className="font-medium">− {currency} {discount.toLocaleString()}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-stone">Delivery</span>
               <span className="font-medium text-ink">
@@ -158,7 +166,7 @@ const Cart = () => {
             <div className="mt-1 flex justify-between border-t border-border pt-4 text-base font-bold text-ink">
               <span>Total</span>
               <span className="text-primary">
-                {currency} {(cartTotal + DELIVERY_FEE).toLocaleString()}
+                {currency} {(cartTotal - discount + DELIVERY_FEE).toLocaleString()}
               </span>
             </div>
           </div>

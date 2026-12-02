@@ -20,7 +20,8 @@ const DEFAULT_SECTIONS = [
     title: "Support",
     links: [
       { id: "contact", label: "Contact us",     href: "/contact" },
-      { id: "orders",  label: "Track an order", href: "/orders" },
+      { id: "orders",  label: "Track an order", href: "/track" },
+      { id: "faq",     label: "FAQ",            href: "/faq" },
       { id: "about",   label: "About us",       href: "/about" },
     ],
   },

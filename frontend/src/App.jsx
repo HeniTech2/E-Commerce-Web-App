@@ -20,6 +20,16 @@ import AdminOrders from "./admin/pages/Orders";
 import AdminLogin from "./admin/pages/AdminLogin";
 import AdminSettings from "./admin/pages/Settings";
 import AdminCustomizer from "./admin/pages/Customizer";
+import AdminCategories from "./admin/pages/Categories";
+import AdminCustomers from "./admin/pages/Customers";
+import AdminPayments from "./admin/pages/Payments";
+import AdminCoupons from "./admin/pages/Coupons";
+import AdminAnalytics from "./admin/pages/Analytics";
+import AdminMarketing from "./admin/pages/Marketing";
+import AdminReviews from "./admin/pages/Reviews";
+import AdminMessages from "./admin/pages/Messages";
+import Faq from "./pages/Faq";
+import TrackOrder from "./pages/TrackOrder";
 import { ThemeProvider } from "./admin/context/ThemeContext";
 import { StorefrontThemeProvider } from "./context/StorefrontThemeContext";
 import StorefrontBackground from "./components/StorefrontBackground";
@@ -43,6 +53,14 @@ function App() {
         <Route path="orders" element={<AdminOrders />} />
         <Route path="settings" element={<AdminSettings />} />
         <Route path="customizer" element={<AdminCustomizer />} />
+        <Route path="categories" element={<AdminCategories />} />
+        <Route path="customers" element={<AdminCustomers />} />
+        <Route path="payments" element={<AdminPayments />} />
+        <Route path="coupons" element={<AdminCoupons />} />
+        <Route path="analytics" element={<AdminAnalytics />} />
+        <Route path="marketing" element={<AdminMarketing />} />
+        <Route path="reviews" element={<AdminReviews />} />
+        <Route path="messages" element={<AdminMessages />} />
       </Route>
 
       {/* Storefront */}
@@ -66,6 +84,8 @@ function App() {
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/about" element={<About />} />
                     <Route path="/contact" element={<Contact />} />
+                    <Route path="/faq" element={<Faq />} />
+                    <Route path="/track" element={<TrackOrder />} />
                     <Route path="/login" element={<Login />} />
                   </Routes>
                 </main>
