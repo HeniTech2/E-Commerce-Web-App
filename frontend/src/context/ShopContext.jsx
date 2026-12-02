@@ -8,8 +8,8 @@ import {
   placeOrderCOD,
   getWishlist,
   toggleWishlistAPI,
-  validateCoupon,
 } from "../api";
+import { USER_TOKEN_KEY } from "../lib/tokens";
 
 export const ShopContext = createContext(null);
 
@@ -31,7 +31,7 @@ export const stockStatus = (stock) => {
 
 export const paymentProviders = [
   { id: "chapa", name: "Chapa (Card/Bank)", color: "#1DBF73", note: "Pay securely online — cards, telebirr, CBE & more." },
-  { id: "cbe", name: "CBE Bank Transfer", color: "#4F46E5", note: "Transfer manually and upload your receipt — we confirm within a few hours." },
+  { id: "cbe", name: "CBE Bank Transfer", color: "#D6618A", note: "Transfer manually and upload your receipt — we confirm within a few hours." },
   { id: "cod", name: "Cash on Delivery", color: "#1a1a1a", note: "Pay when your order arrives." },
 ];
 
@@ -68,7 +68,7 @@ const readProductsCache = () => {
 };
 
 export const ShopProvider = ({ children }) => {
-  const [token, setToken] = useState(() => localStorage.getItem("marqato_token") || "");
+  const [token, setToken] = useState(() => localStorage.getItem(USER_TOKEN_KEY) || "");
   const [cachedProducts] = useState(readProductsCache);
   const [products, setProducts] = useState(cachedProducts || []);
   // Only show "loading" when there is nothing to show yet
@@ -76,7 +76,6 @@ export const ShopProvider = ({ children }) => {
   const [cart, setCart] = useState({});
   const [orders, setOrders] = useState([]);
   const [wishlist, setWishlist] = useState([]); // array of product ids
-  const [coupon, setCoupon] = useState(null); // { code, type, value }
 
   const userId = token ? parseToken(token) : null;
 
@@ -144,10 +143,7 @@ export const ShopProvider = ({ children }) => {
   };
 
   const removeFromCart = (itemId, size = "default") => updateQty(itemId, size, 0);
-  const clearCart = () => {
-    setCart({});
-    setCoupon(null);
-  };
+  const clearCart = () => setCart({});
 
   const cartCount = Object.values(cart).reduce(
     (sum, sizes) => sum + Object.values(sizes).reduce((a, b) => a + b, 0),
@@ -166,22 +162,6 @@ export const ShopProvider = ({ children }) => {
       return { id, size, qty, product: p };
     })
   ).filter((item) => item.product);
-
-  // ── Coupon ────────────────────────────────────────────────────
-  const discount = coupon
-    ? Math.min(
-        coupon.type === "percent" ? Math.round(cartTotal * coupon.value) / 100 : coupon.value,
-        cartTotal
-      )
-    : 0;
-
-  const applyCoupon = async (code) => {
-    const data = await validateCoupon(code, cartTotal);
-    if (data.success) setCoupon(data.coupon);
-    return data;
-  };
-
-  const removeCoupon = () => setCoupon(null);
 
   // ── Orders ────────────────────────────────────────────────────
   const loadOrders = useCallback(async () => {
@@ -213,7 +193,7 @@ export const ShopProvider = ({ children }) => {
       city: orderData.customer?.city || "Addis Ababa",
     };
 
-    const amount = cartTotal - discount + 150;
+    const amount = cartTotal + 150;
 
     if (userId) {
       const data = await placeOrderCOD(userId, items, amount, address);
@@ -233,7 +213,7 @@ export const ShopProvider = ({ children }) => {
           price: product.price,
           image: product.image?.[0] || "",
         })),
-        amount: cartTotal - discount + 150,
+        amount: cartTotal + 150,
         ...orderData,
       };
       setOrders((prev) => [order, ...prev]);
@@ -276,17 +256,16 @@ export const ShopProvider = ({ children }) => {
 
   // ── Auth ──────────────────────────────────────────────────────
   const login = (newToken) => {
-    localStorage.setItem("marqato_token", newToken);
+    localStorage.setItem(USER_TOKEN_KEY, newToken);
     setToken(newToken);
   };
 
   const logout = () => {
-    localStorage.removeItem("marqato_token");
+    localStorage.removeItem(USER_TOKEN_KEY);
     setToken("");
     setCart({});
     setOrders([]);
     setWishlist([]);
-    setCoupon(null);
   };
 
   return (
@@ -306,10 +285,6 @@ export const ShopProvider = ({ children }) => {
         clearCart,
         cartCount,
         cartTotal,
-        coupon,
-        discount,
-        applyCoupon,
-        removeCoupon,
         // orders
         orders,
         placeOrder,

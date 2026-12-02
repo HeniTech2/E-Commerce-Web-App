@@ -1,215 +1,79 @@
-import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { useState } from "react";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   HiOutlineViewGrid,
   HiOutlineCube,
-  HiOutlineCollection,
   HiOutlineClipboardList,
-  HiOutlineUsers,
-  HiOutlineCreditCard,
-  HiOutlineTag,
-  HiOutlineChartBar,
-  HiOutlineSpeakerphone,
-  HiOutlineStar,
-  HiOutlineChatAlt,
+  HiOutlineLogout,
   HiOutlineCog,
   HiOutlineColorSwatch,
-  HiOutlineLogout,
   HiOutlineSearch,
   HiOutlineBell,
-  HiOutlineArrowsExpand,
-  HiOutlineChevronDown,
+  HiOutlineExternalLink,
   HiMenu,
   HiX,
 } from "react-icons/hi";
 import { useTheme } from "./context/ThemeContext";
-import { getAllOrders, getMessages } from "../api";
-import { cldImage } from "../lib/cloudinary";
-
-const NAV = [
-  { to: "/admin", end: true, icon: HiOutlineViewGrid, label: "Dashboard" },
-  { to: "/admin/products", icon: HiOutlineCube, label: "Products" },
-  { to: "/admin/categories", icon: HiOutlineCollection, label: "Categories" },
-  { to: "/admin/orders", icon: HiOutlineClipboardList, label: "Orders", badge: "orders" },
-  { to: "/admin/customers", icon: HiOutlineUsers, label: "Customers" },
-  { to: "/admin/payments", icon: HiOutlineCreditCard, label: "Payments" },
-  { to: "/admin/coupons", icon: HiOutlineTag, label: "Coupons" },
-  { to: "/admin/analytics", icon: HiOutlineChartBar, label: "Analytics" },
-  { to: "/admin/marketing", icon: HiOutlineSpeakerphone, label: "Marketing" },
-  { to: "/admin/reviews", icon: HiOutlineStar, label: "Reviews" },
-  { to: "/admin/messages", icon: HiOutlineChatAlt, label: "Messages", badge: "messages" },
-  { to: "/admin/settings", icon: HiOutlineCog, label: "Settings" },
-  { to: "/admin/customizer", icon: HiOutlineColorSwatch, label: "Customizer" },
-];
-
-const FlowerMark = ({ size = 38 }) => (
-  <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-    <g fill="var(--admin-primary)">
-      <ellipse cx="20" cy="9" rx="5.2" ry="8" />
-      <ellipse cx="20" cy="31" rx="5.2" ry="8" />
-      <ellipse cx="9" cy="20" rx="8" ry="5.2" />
-      <ellipse cx="31" cy="20" rx="8" ry="5.2" />
-      <ellipse cx="12" cy="12" rx="4.6" ry="7" transform="rotate(-45 12 12)" opacity="0.85" />
-      <ellipse cx="28" cy="12" rx="4.6" ry="7" transform="rotate(45 28 12)" opacity="0.85" />
-      <ellipse cx="12" cy="28" rx="4.6" ry="7" transform="rotate(45 12 28)" opacity="0.85" />
-      <ellipse cx="28" cy="28" rx="4.6" ry="7" transform="rotate(-45 28 28)" opacity="0.85" />
-    </g>
-    <circle cx="20" cy="20" r="4.2" fill="#FBE4EA" />
-  </svg>
-);
+import YunaLogo, { YunaFlower } from "../components/YunaLogo";
+import { ADMIN_TOKEN_KEY } from "../lib/tokens";
 
 const AdminLayout = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { theme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [pendingOrders, setPendingOrders] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  const searchRef = useRef(null);
-
-  // Orders waiting for the admin: freshly placed, or CBE transfers to verify.
-  useEffect(() => {
-    getAllOrders()
-      .then((data) => {
-        if (data?.success) {
-          const waiting = (data.orders || []).filter(
-            (o) => o.status === "Order Placed" || o.status === "Pending Verification"
-          );
-          setPendingOrders(waiting.length);
-        }
-      })
-      .catch(() => {});
-    getMessages()
-      .then((data) => {
-        if (data?.success) setUnreadMessages(data.unread || 0);
-      })
-      .catch(() => {});
-  }, [location.pathname]);
-
-  // Ctrl/⌘ + K focuses the search box
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("marqato_token");
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
     navigate("/admin/login");
   };
 
-  // Quick jump: type a page name ("orders", "settings") and press Enter.
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const q = search.trim().toLowerCase();
-    if (!q) return;
-    const hit = NAV.find((n) => n.label.toLowerCase().includes(q));
-    if (hit) {
-      navigate(hit.to);
-      setSearch("");
-      searchRef.current?.blur();
-    } else {
-      toast.error("No admin page matches that. Try Products, Orders or Reviews.");
-    }
-  };
+  const navItems = [
+    { to: "/admin", end: true, icon: HiOutlineViewGrid, label: "Dashboard" },
+    { to: "/admin/products", icon: HiOutlineCube, label: "Products" },
+    { to: "/admin/orders", icon: HiOutlineClipboardList, label: "Orders" },
+    { to: "/admin/settings", icon: HiOutlineCog, label: "Settings" },
+    { to: "/admin/customizer", icon: HiOutlineColorSwatch, label: "Customizer" },
+  ];
 
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.();
-    }
-  };
-
-  const items = NAV;
-  const brand = theme.brandName || "Yuna";
+  const brandName = theme.brandName || "Yuna";
 
   const linkClass = ({ isActive }) =>
-    `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-      isActive ? "" : "hover:bg-white/70"
+    `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all ${
+      isActive ? "bg-gradient-to-r from-rose2 to-primaryLight text-plum shadow-card" : "text-ink2 hover:bg-white/70"
     }`;
 
-  const activeStyle = {
-    background: "color-mix(in srgb, var(--admin-primary) 14%, white)",
-    color: "var(--admin-primary)",
-  };
-  const idleStyle = { color: "var(--admin-sidebar-text)" };
-
-  const renderSidebar = () => (
+  const SidebarContent = () => (
     <>
-      {/* Brand */}
-      <div className="flex items-center gap-3 px-6 pb-4 pt-6">
+      <div className="px-6 pt-7 pb-5">
         {theme.logoUrl ? (
-          <img
-            src={cldImage(theme.logoUrl, { w: 80, h: 80, crop: "fill" })}
-            alt="logo"
-            className="h-10 w-10 rounded-full border border-border object-cover"
-          />
+          <span className="flex items-center gap-3">
+            <img src={theme.logoUrl} alt="logo" className="h-10 w-10 rounded-full object-cover border border-border" />
+            <span className="font-display text-2xl font-semibold text-ink">{brandName}</span>
+          </span>
         ) : (
-          <FlowerMark />
+          <YunaLogo name={brandName} subtitle="Admin Panel" textClass="text-2xl text-ink" />
         )}
-        <div>
-          <p className="font-display text-2xl font-semibold leading-none" style={{ color: "var(--admin-sidebar-text)" }}>
-            {brand}
-          </p>
-          <p className="mt-1 text-[11px] text-stone">Admin Panel</p>
-        </div>
       </div>
 
-      {/* Nav */}
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-4 py-3">
-        {items.map(({ to, end, icon: Icon, label, badge }) => {
-          const count = badge === "orders" ? pendingOrders : badge === "messages" ? unreadMessages : 0;
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={linkClass}
-              style={({ isActive }) => (isActive ? activeStyle : idleStyle)}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <Icon size={19} />
-              <span className="flex-1">{label}</span>
-              {count > 0 && (
-                <span
-                  className="flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white"
-                  style={{ background: "var(--admin-primary)" }}
-                >
-                  {count > 99 ? "99+" : count}
-                </span>
-              )}
-            </NavLink>
-          );
-        })}
-
-        <button
-          onClick={() => {
-            setSidebarOpen(false);
-            handleLogout();
-          }}
-          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors hover:bg-white/70"
-          style={idleStyle}
-        >
+      <nav className="flex-1 space-y-1.5 px-4 py-3">
+        {navItems.map(({ to, end, icon: Icon, label }) => (
+          <NavLink key={to} to={to} end={end} className={linkClass} onClick={() => setSidebarOpen(false)}>
+            <Icon size={19} />
+            {label}
+          </NavLink>
+        ))}
+        <a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-ink2 hover:bg-white/70">
+          <HiOutlineExternalLink size={19} /> View Store
+        </a>
+        <button onClick={() => { setSidebarOpen(false); handleLogout(); }} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-ink2 hover:bg-white/70">
           <HiOutlineLogout size={19} /> Log Out
         </button>
       </nav>
 
-      {/* Footer card */}
-      <div className="m-4 rounded-2xl border border-border bg-white p-4 text-center shadow-card">
-        <p className="font-display text-sm font-semibold text-ink">Grow Your Store with {brand}</p>
-        <p className="mt-1 text-xs text-stone">Make the storefront truly yours.</p>
-        <NavLink to="/admin/customizer" className="btn-rose mt-3 w-full !py-2 text-xs">
-          Open Customizer
-        </NavLink>
+      <div className="m-4 overflow-hidden rounded-3xl bg-gradient-to-br from-rose2 to-primaryLight p-4 text-center shadow-card">
+        <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-white/80"><YunaFlower size={30} /></div>
+        <p className="font-display text-sm font-semibold text-ink">Grow Your Store with {brandName}</p>
+        <p className="mt-1 text-[11px] text-ink2">Manage. Grow. Succeed.</p>
       </div>
     </>
   );
@@ -226,150 +90,42 @@ const AdminLayout = () => {
         fontSize: "var(--admin-font-size)",
       }}
     >
-      {/* Desktop sidebar */}
-      <aside
-        className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border md:flex"
-        style={{ background: "var(--admin-sidebar-bg)" }}
-      >
-        {renderSidebar()}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border md:flex" style={{ background: "var(--admin-sidebar-bg)" }}>
+        <SidebarContent />
       </aside>
 
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 bg-ink/40 md:hidden" onClick={() => setSidebarOpen(false)} />
-      )}
+      {sidebarOpen && <div className="fixed inset-0 z-40 bg-ink/40 md:hidden" onClick={() => setSidebarOpen(false)} />}
 
-      {/* Mobile drawer */}
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-full w-64 transform flex-col border-r border-border transition-transform duration-300 ease-in-out md:hidden ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed left-0 top-0 z-50 flex h-full w-64 transform flex-col transition-transform duration-300 ease-in-out md:hidden ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
         style={{ background: "var(--admin-sidebar-bg)" }}
       >
-        <button
-          onClick={() => setSidebarOpen(false)}
-          className="absolute right-3 top-4 rounded-lg p-1 text-stone hover:bg-white/70"
-          aria-label="Close menu"
-        >
-          <HiX size={20} />
-        </button>
-        {renderSidebar()}
+        <button onClick={() => setSidebarOpen(false)} className="absolute right-4 top-4 rounded-lg p-1 text-ink2 hover:bg-white/60"><HiX size={20} /></button>
+        <SidebarContent />
       </aside>
 
-      {/* Main */}
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-white/80 px-4 py-3 backdrop-blur-md md:px-8">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="rounded-lg p-1.5 text-ink2 hover:bg-blush md:hidden"
-            aria-label="Open menu"
-          >
-            <HiMenu size={22} />
-          </button>
-
-          <form
-            onSubmit={handleSearch}
-            className="flex max-w-xl flex-1 items-center rounded-full border border-border bg-white px-4 py-2 shadow-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
-          >
-            <HiOutlineSearch className="mr-2 shrink-0 text-stone" size={18} />
-            <input
-              ref={searchRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search anything…"
-              className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-stoneLight"
-            />
-            <kbd className="ml-2 hidden rounded-md bg-blush px-1.5 py-0.5 text-[10px] font-semibold text-stone sm:block">
-              ⌘K
-            </kbd>
-          </form>
-
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <button
-              onClick={() => navigate(pendingOrders > 0 || unreadMessages === 0 ? "/admin/orders" : "/admin/messages")}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border bg-white text-ink2 shadow-card transition-colors hover:text-primary"
-              aria-label="Notifications"
-              title="Orders waiting and unread messages"
-            >
-              <HiOutlineBell size={20} />
-              {pendingOrders + unreadMessages > 0 && (
-                <span
-                  className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
-                  style={{ background: "var(--admin-primary)" }}
-                >
-                  {pendingOrders + unreadMessages > 99 ? "99+" : pendingOrders + unreadMessages}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={toggleFullscreen}
-              className="hidden h-10 w-10 items-center justify-center rounded-full border border-border bg-white text-ink2 shadow-card transition-colors hover:text-primary sm:flex"
-              aria-label="Toggle full screen"
-              title="Full screen"
-            >
-              <HiOutlineArrowsExpand size={19} />
-            </button>
-
-            {/* Profile */}
-            <div className="relative">
-              <button
-                onClick={() => setProfileOpen((v) => !v)}
-                className="flex items-center gap-2.5 rounded-full border border-border bg-white py-1.5 pl-1.5 pr-3 shadow-card"
-                aria-haspopup="menu"
-                aria-expanded={profileOpen}
-              >
-                <span
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white"
-                  style={{ background: "var(--admin-primary)" }}
-                >
-                  A
-                </span>
-                <span className="hidden text-left leading-tight sm:block">
-                  <span className="block text-xs font-semibold text-ink">Admin</span>
-                  <span className="block text-[11px] text-stone">Administrator</span>
-                </span>
-                <HiOutlineChevronDown size={14} className="text-stone" />
-              </button>
-
-              {profileOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-2xl border border-border bg-white p-1.5 shadow-dropdown"
-                >
-                  <NavLink
-                    to="/"
-                    onClick={() => setProfileOpen(false)}
-                    className="block rounded-xl px-3 py-2 text-sm text-ink2 hover:bg-blush"
-                    role="menuitem"
-                  >
-                    View store
-                  </NavLink>
-                  <NavLink
-                    to="/admin/settings"
-                    onClick={() => setProfileOpen(false)}
-                    className="block rounded-xl px-3 py-2 text-sm text-ink2 hover:bg-blush"
-                    role="menuitem"
-                  >
-                    Settings
-                  </NavLink>
-                  <button
-                    onClick={handleLogout}
-                    className="block w-full rounded-xl px-3 py-2 text-left text-sm text-danger hover:bg-red-50"
-                    role="menuitem"
-                  >
-                    Log out
-                  </button>
-                </div>
-              )}
+        <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/70 px-4 py-3 backdrop-blur-md md:px-8" style={{ background: "rgba(255,247,250,0.9)" }}>
+          <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-1.5 text-ink hover:bg-primaryLight md:hidden"><HiMenu size={22} /></button>
+          <div className="hidden max-w-md flex-1 items-center gap-2 rounded-full border border-border bg-white px-4 py-2.5 shadow-card md:flex">
+            <HiOutlineSearch className="text-stone" size={18} />
+            <input placeholder="Search anything..." className="w-full bg-transparent text-sm outline-none placeholder:text-stoneLight" />
+          </div>
+          <span className="font-display text-lg font-semibold md:hidden">{brandName}</span>
+          <div className="ml-auto flex items-center gap-3">
+            <button className="relative rounded-full bg-white p-2.5 text-ink2 shadow-card hover:bg-primaryLight" aria-label="Notifications"><HiOutlineBell size={19} /></button>
+            <div className="flex items-center gap-2.5 rounded-full bg-white py-1.5 pl-1.5 pr-4 shadow-card">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-primary text-xs font-bold text-white">A</span>
+              <span className="hidden leading-tight sm:block">
+                <span className="block text-xs font-semibold text-ink">Admin</span>
+                <span className="block text-[10px] text-stone">Administrator</span>
+              </span>
             </div>
           </div>
-        </header>
-
-        <div className="flex-1">
-          <Outlet />
         </div>
+
+        <div className="flex-1"><Outlet /></div>
       </main>
     </div>
   );
