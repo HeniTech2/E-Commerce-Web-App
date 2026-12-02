@@ -11,6 +11,19 @@ const createToken = (id) =>
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    // The admin can also sign in from the public login page. The admin account
+    // lives in ADMIN_EMAIL / ADMIN_PASSWORD, not in the User table.
+    if (
+      process.env.ADMIN_EMAIL &&
+      process.env.ADMIN_PASSWORD &&
+      email === process.env.ADMIN_EMAIL &&
+      password === process.env.ADMIN_PASSWORD
+    ) {
+      const adminToken = jwt.sign({ role: "admin", email }, process.env.JWT_SECRET, { expiresIn: "8h" });
+      return res.json({ success: true, isAdmin: true, token: adminToken });
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) return res.json({ success: false, message: "User doesn't exist" });
     const isMatch = await bcrypt.compare(password, user.password);

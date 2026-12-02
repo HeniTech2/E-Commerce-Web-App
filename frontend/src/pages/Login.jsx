@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ShopContext } from "../context/ShopContext";
 import { loginUser, registerUser } from "../api";
+import { ADMIN_TOKEN_KEY } from "../lib/tokens";
 
 const Login = () => {
   const [mode, setMode] = useState("login");
@@ -23,6 +24,14 @@ const Login = () => {
           ? await loginUser(form.email, form.password)
           : await registerUser(form.name, form.email, form.password);
 
+      if (data.success && data.isAdmin) {
+        // Admin signed in from the public page: go to the dashboard.
+        localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        toast.success("Welcome back, admin!");
+        navigate("/admin");
+        return;
+      }
+
       if (data.success) {
         login(data.token);
         toast.success(mode === "login" ? "Welcome back!" : "Account created!");
@@ -41,7 +50,7 @@ const Login = () => {
     <div className="max-w-md mx-auto px-5 py-20">
       <div className="bg-white border border-border rounded-2xl shadow-card p-8">
         <span className="w-12 h-12 rounded-xl bg-primary text-white flex items-center justify-center font-display font-bold text-sm mx-auto mb-6">
-          MQ
+          Y
         </span>
         <h1 className="font-display text-3xl font-bold text-center mb-8">
           {mode === "login" ? "Welcome back" : "Create an account"}
