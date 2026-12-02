@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { useTheme, AVAILABLE_FONTS, DEFAULT_THEME } from "../context/ThemeContext";
+import { getAdminToken } from "../../lib/tokens";
 import {
   HiOutlineColorSwatch,
   HiOutlinePhotograph,
@@ -35,7 +36,7 @@ const IMAGE_KEYS = new Set([
 const Section = ({ icon: Icon, title, subtitle, children }) => (
   <div
     className="rounded-2xl border p-6 mb-6"
-    style={{ background: "var(--admin-card-bg)", borderColor: "#E2E8F0" }}
+    style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}
   >
     <div className="flex items-center gap-3 mb-5">
       <div className="relative w-9 h-9 flex-shrink-0">
@@ -208,7 +209,7 @@ const Settings = () => {
     if (val === "" && IMAGE_KEYS.has(key)) {
       fetch(`${BASE_URL}/api/content/remove`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", token: localStorage.getItem("marqato_token") },
+        headers: { "Content-Type": "application/json", token: getAdminToken() },
         body: JSON.stringify({ key: `admin_${key}` }),
       }).catch(() => {});
     }
@@ -226,7 +227,7 @@ const Settings = () => {
       formData.append("image", file);
       formData.append("key", `admin_${settingKey}`);
       formData.append("title", settingKey);
-      const token = localStorage.getItem("marqato_token");
+      const token = getAdminToken();
       const res = await fetch(`${BASE_URL}/api/content/save`, {
         method: "POST",
         headers: { token },
@@ -298,7 +299,7 @@ const Settings = () => {
             <Section icon={HiOutlineCog} title="Brand & Identity">
               <div className="space-y-4">
                 <Field label="Store name">
-                  <Input value={theme.brandName} onChange={handle("brandName")} placeholder="Marqato" />
+                  <Input value={theme.brandName} onChange={handle("brandName")} placeholder="Yuna" />
                 </Field>
                 <Field label="Welcome message">
                   <Input value={theme.welcomeMsg} onChange={handle("welcomeMsg")} placeholder="Welcome back 👋" />
@@ -388,8 +389,8 @@ const Settings = () => {
                         className="w-12 h-8 border-2 text-xs transition-all"
                         style={{
                           borderRadius: `${r}px`,
-                          borderColor: String(theme.borderRadius) === String(r) ? "var(--admin-primary)" : "#E2E8F0",
-                          color: String(theme.borderRadius) === String(r) ? "var(--admin-primary)" : "#94A3B8",
+                          borderColor: String(theme.borderRadius) === String(r) ? "var(--admin-primary)" : "#F6D9E3",
+                          color: String(theme.borderRadius) === String(r) ? "var(--admin-primary)" : "#C9A9B7",
                         }}
                       >
                         {r}px
@@ -442,7 +443,7 @@ const Settings = () => {
             </Section>
 
             {/* Live preview */}
-            <div className="rounded-2xl border p-5" style={{ background: "var(--admin-card-bg)", borderColor: "#E2E8F0" }}>
+            <div className="rounded-2xl border p-5" style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Live preview</p>
               <div className="rounded-xl overflow-hidden mb-3" style={{ height: 120, position: "relative" }}>
                 {theme.storefrontBgUrl ? (
@@ -466,7 +467,7 @@ const Settings = () => {
                     <img src={theme.logoUrl} alt="logo" className="w-6 h-6 rounded-lg object-contain" />
                   ) : (
                     <div className="w-6 h-6 rounded-lg flex items-center justify-center text-white text-xs font-bold" style={{ background: "var(--admin-primary)" }}>
-                      {theme.brandName?.charAt(0) || "M"}
+                      {theme.brandName?.charAt(0) || "Y"}
                     </div>
                   )}
                   <span className="font-bold text-xs" style={{ color: "var(--admin-sidebar-text)", fontFamily: "var(--admin-font)" }}>
@@ -509,7 +510,7 @@ const Settings = () => {
                   <button
                     onClick={() => handle("announcementEnabled")(!theme.announcementEnabled)}
                     className="relative w-11 h-6 rounded-full transition-colors"
-                    style={{ background: theme.announcementEnabled ? "var(--admin-primary)" : "#E2E8F0" }}
+                    style={{ background: theme.announcementEnabled ? "var(--admin-primary)" : "#F6D9E3" }}
                   >
                     <span
                       className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
@@ -544,23 +545,23 @@ const Settings = () => {
             {/* Navbar colors */}
             <Section icon={HiOutlineMenuAlt2} title="Navbar" subtitle="Customer-facing navigation bar">
               <ColorRow label="Navbar background" value={theme.navBg || "#FFFFFF"} onChange={handle("navBg")} />
-              <ColorRow label="Navbar text color" value={theme.navText || "#1C1917"} onChange={handle("navText")} />
-              <ColorRow label="Nav link color" value={theme.navLinkColor || "#1C1917"} onChange={handle("navLinkColor")} />
-              <ColorRow label="Nav link hover color" value={theme.navLinkHover || "#4F46E5"} onChange={handle("navLinkHover")} />
+              <ColorRow label="Navbar text color" value={theme.navText || "#3B2430"} onChange={handle("navText")} />
+              <ColorRow label="Nav link color" value={theme.navLinkColor || "#3B2430"} onChange={handle("navLinkColor")} />
+              <ColorRow label="Nav link hover color" value={theme.navLinkHover || "#D6618A"} onChange={handle("navLinkHover")} />
               {/* Live mini preview */}
               <div
                 className="mt-4 rounded-xl px-4 py-3 flex items-center justify-between"
-                style={{ background: theme.navBg || "#FFFFFF", border: "1px solid #E2E8F0" }}
+                style={{ background: theme.navBg || "#FFFFFF", border: "1px solid #F6D9E3" }}
               >
-                <span className="font-bold text-sm" style={{ color: theme.navText || "#1C1917" }}>
-                  {theme.brandName || "Marqato"}
+                <span className="font-bold text-sm" style={{ color: theme.navText || "#3B2430" }}>
+                  {theme.brandName || "Yuna"}
                 </span>
                 <div className="flex gap-4">
                   {["Home", "Shop", "About"].map((l, i) => (
                     <span
                       key={l}
                       className="text-xs font-medium"
-                      style={{ color: i === 0 ? theme.navLinkHover || "#4F46E5" : theme.navLinkColor || "#1C1917" }}
+                      style={{ color: i === 0 ? theme.navLinkHover || "#D6618A" : theme.navLinkColor || "#3B2430" }}
                     >
                       {l}
                     </span>
@@ -691,7 +692,7 @@ const Settings = () => {
             </Section>
 
             {/* Live storefront preview */}
-            <div className="rounded-2xl border p-5" style={{ background: "var(--admin-card-bg)", borderColor: "#E2E8F0" }}>
+            <div className="rounded-2xl border p-5" style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Hero preview</p>
               <div
                 className="rounded-xl p-5 relative overflow-hidden"
@@ -700,7 +701,7 @@ const Settings = () => {
                     ? `url('${theme.heroSectionBg}') center/cover`
                     : theme.heroSectionColor || (theme.storefrontBgUrl
                       ? `linear-gradient(rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35}), rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35})), url('${theme.storefrontBgUrl}') center/cover`
-                      : "#F8FAFC"),
+                      : "#FFF7FA"),
                   fontFamily: theme.sfFontFamily,
                 }}
               >
