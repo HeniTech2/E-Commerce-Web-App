@@ -11,6 +11,7 @@ import { ShopContext } from "../context/ShopContext";
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
 import ProductCard from "../components/ProductCard";
 import DynamicSections from "../components/DynamicSections";
+import ProductMarquee from "../components/ProductMarquee";
 import { cldImage, cldSrcSet, cldBgUrl } from "../lib/cloudinary";
 
 const categoryIcons = {
@@ -266,6 +267,9 @@ const Home = () => {
           </div>
         </div>
       </section>
+
+      {/* ── Product photo marquee ─────────────────────────────── */}
+      <ProductMarquee products={products} />
 
       {/* ── Custom sections created in Admin Customizer ─────────── */}
       <DynamicSections />
