@@ -51,7 +51,7 @@ function App() {
         element={
           <StorefrontThemeProvider>
             <StorefrontBackground>
-              <div className="min-h-screen flex flex-col font-body text-ink bg-paper">
+              <div className="min-h-screen flex flex-col font-body text-ink">
                 <Navbar />
                 <main className="flex-1">
                   <Routes>
