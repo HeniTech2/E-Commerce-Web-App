@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import {
   HiOutlineTruck,
   HiOutlineRefresh,
-  HiOutlineCreditCard,
+  HiOutlineShieldCheck,
+  HiOutlineShoppingBag,
   HiCheck,
   HiHeart,
   HiOutlineHeart,
@@ -13,14 +14,28 @@ import {
   HiX,
   HiStar,
 } from "react-icons/hi";
-import { HiPlayCircle } from "react-icons/hi2";
+import { HiPlayCircle, HiMagnifyingGlassPlus } from "react-icons/hi2";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
 import ProductCard from "../components/ProductCard";
 import ProductVideoSection from "../components/ProductVideoSection";
-import { optimize, srcSet } from "../lib/img";
+import { cldImage, cldSrcSet } from "../lib/cloudinary";
 
 const arrowBtn =
   "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-card transition-opacity hover:bg-white md:flex [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
+
+const TABS = ["Description", "Reviews", "Shipping & Returns"];
+
+const Stars = ({ value = 0, size = 16 }) => (
+  <span className="flex items-center">
+    {[1, 2, 3, 4, 5].map((i) => (
+      <HiStar
+        key={i}
+        size={size}
+        className={i <= Math.round(value) ? "text-warning" : "text-border"}
+      />
+    ))}
+  </span>
+);
 
 const ProductView = ({ id }) => {
   const {
@@ -46,6 +61,7 @@ const ProductView = ({ id }) => {
   const [selectedSize, setSelectedSize] = useState(null);
   const [sizeError, setSizeError] = useState(false);
   const [barVisible, setBarVisible] = useState(false);
+  const [tab, setTab] = useState("Description");
 
   const scrollerRef = useRef(null);
   const addRef = useRef(null);
@@ -80,13 +96,13 @@ const ProductView = ({ id }) => {
     return (
       <div className="mx-auto max-w-7xl animate-pulse px-5 py-10 md:px-8">
         <div className="grid gap-10 md:grid-cols-2">
-          <div className="aspect-[4/5] rounded-2xl bg-surface" />
+          <div className="aspect-[4/5] rounded-3xl bg-blush2" />
           <div className="space-y-4 pt-4">
-            <div className="h-4 w-24 rounded bg-surface" />
-            <div className="h-9 w-3/4 rounded bg-surface" />
-            <div className="h-8 w-40 rounded bg-surface" />
-            <div className="h-24 rounded bg-surface" />
-            <div className="h-12 rounded-xl bg-surface" />
+            <div className="h-4 w-24 rounded bg-blush2" />
+            <div className="h-9 w-3/4 rounded bg-blush2" />
+            <div className="h-8 w-40 rounded bg-blush2" />
+            <div className="h-24 rounded bg-blush2" />
+            <div className="h-12 rounded-full bg-blush2" />
           </div>
         </div>
       </div>
@@ -96,8 +112,8 @@ const ProductView = ({ id }) => {
   if (!product) {
     return (
       <div className="mx-auto max-w-7xl px-5 py-24 text-center">
-        <h1 className="font-display text-2xl font-bold">Product not found.</h1>
-        <Link to="/shop" className="mt-4 inline-block text-sm font-semibold text-primary hover:underline">
+        <h1 className="font-display text-2xl font-semibold text-ink">Product not found.</h1>
+        <Link to="/shop" className="btn-rose mt-5">
           Back to shop
         </Link>
       </div>
@@ -166,18 +182,52 @@ const ProductView = ({ id }) => {
     toast.success(wishlisted ? "Removed from wishlist" : "Saved to wishlist");
   };
 
-  return (
-    <div className="mx-auto max-w-7xl px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-10">
-      {/* Breadcrumb */}
-      <div className="mb-5 text-xs text-stone md:mb-8">
-        <Link to="/" className="hover:text-primary">Home</Link> /{" "}
-        <Link to="/shop" className="hover:text-primary">Shop</Link> / {product.name}
-      </div>
+  const reviewsLabel = product.reviews > 0 ? `Reviews (${product.reviews})` : "Reviews";
 
-      <div className="grid gap-8 md:grid-cols-[1.1fr_1fr] lg:gap-14">
+  return (
+    <div className="mx-auto max-w-7xl px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-8">
+      {/* Breadcrumb */}
+      <nav className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-stone md:mb-7" aria-label="Breadcrumb">
+        <Link to="/" className="hover:text-primary">Home</Link>
+        <HiChevronRight size={12} />
+        <Link to="/shop" className="hover:text-primary">Shop</Link>
+        <HiChevronRight size={12} />
+        <Link to={`/shop?cat=${product.category}`} className="capitalize hover:text-primary">
+          {product.category}
+        </Link>
+        <HiChevronRight size={12} />
+        <span className="text-ink2">{product.name}</span>
+      </nav>
+
+      <div className="grid gap-8 md:grid-cols-[1.15fr_1fr] lg:gap-14">
         {/* ── Gallery ───────────────────────────────────────── */}
-        <div>
-          <div className="group relative -mx-5 overflow-hidden bg-surface md:mx-0 md:rounded-2xl">
+        <div className="flex gap-3">
+          {/* Thumbnails (desktop, vertical) */}
+          {n > 1 && (
+            <div className="hidden max-h-[640px] w-20 shrink-0 flex-col gap-3 overflow-y-auto md:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {images.map((img, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  aria-label={`Show photo ${i + 1}`}
+                  className={`aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-blush transition-colors ${
+                    activeImg === i ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={cldImage(img, { w: 160, h: 200, crop: "fill" })}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Main image */}
+          <div className="group relative -mx-5 min-w-0 flex-1 overflow-hidden bg-blush md:mx-0 md:rounded-3xl md:border md:border-border md:shadow-card">
             {n > 0 ? (
               <div
                 ref={scrollerRef}
@@ -193,8 +243,8 @@ const ProductView = ({ id }) => {
                     className="relative block aspect-[4/5] min-w-full cursor-zoom-in snap-center"
                   >
                     <img
-                      src={optimize(img, 900)}
-                      srcSet={srcSet(img, [600, 900, 1400])}
+                      src={cldImage(img, { w: 900, crop: "limit" })}
+                      srcSet={cldSrcSet(img, [600, 900, 1400], { crop: "limit" })}
                       sizes="(min-width: 768px) 50vw, 100vw"
                       alt={i === 0 ? product.name : `${product.name} – photo ${i + 1}`}
                       loading={i === 0 ? "eager" : "lazy"}
@@ -211,7 +261,7 @@ const ProductView = ({ id }) => {
             )}
 
             {product.bestseller && (
-              <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-card">
+              <span className="absolute left-4 top-4 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-soft">
                 Bestseller
               </span>
             )}
@@ -222,10 +272,16 @@ const ProductView = ({ id }) => {
                 onClick={() =>
                   document.getElementById("product-video")?.scrollIntoView({ behavior: "smooth" })
                 }
-                className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-black/80"
+                className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-plum/80 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-plum"
               >
                 <HiPlayCircle size={15} /> Watch video
               </button>
+            )}
+
+            {n > 0 && (
+              <span className="pointer-events-none absolute bottom-4 right-4 hidden h-10 w-10 items-center justify-center rounded-full bg-white/90 text-ink2 shadow-card md:flex">
+                <HiMagnifyingGlassPlus size={20} />
+              </span>
             )}
 
             {n > 1 && (
@@ -252,38 +308,26 @@ const ProductView = ({ id }) => {
               </>
             )}
           </div>
-
-          {/* Thumbnails (desktop) */}
-          {n > 1 && (
-            <div className="mt-3 hidden gap-2 overflow-x-auto md:flex">
-              {images.map((img, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => goTo(i)}
-                  aria-label={`Show photo ${i + 1}`}
-                  className={`aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
-                    activeImg === i ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"
-                  }`}
-                >
-                  <img src={optimize(img, 200)} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* ── Product info ──────────────────────────────────── */}
         <div className="md:sticky md:top-24 md:self-start">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            {product.category}
-          </p>
-          <h1 className="mt-2 font-display text-3xl font-bold leading-tight md:text-4xl">
+          <h1 className="font-display text-3xl font-medium leading-tight text-ink md:text-4xl">
             {product.name}
           </h1>
 
+          {product.rating > 0 && (
+            <div className="mt-3 flex items-center gap-2">
+              <Stars value={product.rating} />
+              <span className="text-sm font-semibold text-ink2">{product.rating.toFixed(1)}</span>
+              {product.reviews > 0 && (
+                <span className="text-sm text-stone">({product.reviews.toLocaleString()} reviews)</span>
+              )}
+            </div>
+          )}
+
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span className="font-mono text-3xl font-bold">
+            <span className="text-3xl font-bold text-primary">
               {currency} {product.price.toLocaleString()}
             </span>
             <span className={`flex items-center gap-1.5 text-sm font-medium ${stock.text}`}>
@@ -292,22 +336,14 @@ const ProductView = ({ id }) => {
             </span>
           </div>
 
-          {product.rating > 0 && (
-            <div className="mt-2 flex items-center gap-1">
-              <HiStar className="text-warning" size={16} />
-              <span className="text-sm font-medium">{product.rating.toFixed(1)}</span>
-              {product.reviews > 0 && (
-                <span className="text-sm text-stone">({product.reviews} reviews)</span>
-              )}
-            </div>
+          {product.description && (
+            <p className="mt-4 line-clamp-4 leading-relaxed text-ink2">{product.description}</p>
           )}
-
-          <p className="mt-5 leading-relaxed text-stone">{product.description}</p>
 
           {/* Sizes */}
           {product.sizes?.length > 0 && (
             <div ref={sizesRef} className="mt-6">
-              <p className="mb-2 text-sm font-semibold">
+              <p className="mb-2 text-sm font-semibold text-ink">
                 Size
                 {sizeError && (
                   <span className="ml-2 text-xs font-normal text-danger">— please select a size</span>
@@ -322,12 +358,12 @@ const ProductView = ({ id }) => {
                       setSelectedSize(s);
                       setSizeError(false);
                     }}
-                    className={`h-11 min-w-[3rem] rounded-xl border px-4 text-sm font-medium transition-colors ${
+                    className={`h-11 min-w-[3rem] rounded-full border px-4 text-sm font-medium transition-colors ${
                       selectedSize === s
-                        ? "border-ink bg-ink text-white"
+                        ? "border-primary bg-primaryLight text-primary"
                         : sizeError
                         ? "border-danger text-danger"
-                        : "border-border hover:border-ink"
+                        : "border-border bg-white text-ink2 hover:border-primary"
                     }`}
                   >
                     {s}
@@ -337,38 +373,42 @@ const ProductView = ({ id }) => {
             </div>
           )}
 
-          {/* Quantity + add to cart + wishlist */}
-          <div ref={addRef} className="mt-8 flex items-center gap-3">
-            <div className="flex items-center rounded-xl border border-border">
+          {/* Quantity */}
+          <div className="mt-6">
+            <p className="mb-2 text-sm font-semibold text-ink">Quantity</p>
+            <div className="inline-flex items-center rounded-full border border-border bg-white">
               <button
                 type="button"
                 aria-label="Decrease quantity"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                className="h-12 w-11 font-semibold transition-colors hover:bg-surface"
+                className="h-11 w-11 rounded-l-full text-lg font-semibold text-ink2 transition-colors hover:bg-blush"
               >
                 −
               </button>
-              <span className="w-8 text-center font-semibold">{qty}</span>
+              <span className="w-10 text-center font-semibold text-ink">{qty}</span>
               <button
                 type="button"
                 aria-label="Increase quantity"
                 onClick={() => setQty((q) => Math.min(q + 1, Math.max(1, stockCount)))}
-                className="h-12 w-11 font-semibold transition-colors hover:bg-surface"
+                className="h-11 w-11 rounded-r-full text-lg font-semibold text-ink2 transition-colors hover:bg-blush"
               >
                 +
               </button>
             </div>
+          </div>
 
+          {/* Add to cart + wishlist */}
+          <div ref={addRef} className="mt-6 space-y-3">
             <button
               type="button"
               onClick={handleAdd}
               disabled={outOfStock}
-              className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
+              className={`flex h-13 w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-semibold transition-all ${
                 outOfStock
                   ? "cursor-not-allowed bg-surface text-stoneLight"
                   : added
                   ? "bg-success text-white"
-                  : "bg-primary text-white hover:bg-primaryDark"
+                  : "bg-rose-gradient text-white shadow-soft hover:brightness-105"
               }`}
             >
               {added ? (
@@ -378,46 +418,114 @@ const ProductView = ({ id }) => {
               ) : outOfStock ? (
                 "Out of stock"
               ) : (
-                "Add to cart"
+                <>
+                  <HiOutlineShoppingBag size={18} /> Add to Cart
+                </>
               )}
             </button>
 
             <button
               type="button"
               onClick={handleWishlist}
-              aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border transition-colors ${
-                wishlisted ? "text-rose-500" : "text-ink hover:text-rose-500"
-              }`}
+              className="btn-outline-rose w-full !py-3.5 text-sm"
             >
-              {wishlisted ? <HiHeart size={20} /> : <HiOutlineHeart size={20} />}
+              {wishlisted ? <HiHeart size={18} /> : <HiOutlineHeart size={18} />}
+              {wishlisted ? "Saved to Wishlist" : "Add to Wishlist"}
             </button>
           </div>
 
-          {/* Delivery / returns / payment */}
-          <div className="mt-8 space-y-4 border-t border-border pt-6 text-sm">
-            <div className="flex items-start gap-3">
-              <HiOutlineTruck className="mt-0.5 text-primary" size={20} />
-              <div>
-                <p className="font-semibold">Delivery</p>
-                <p className="text-stone">2–5 days, Addis Ababa</p>
+          {/* Feature row */}
+          <div className="mt-7 grid grid-cols-3 gap-3 border-t border-border pt-6 text-center">
+            {[
+              { icon: HiOutlineTruck, title: "Free Shipping", text: "On orders over 500 ETB" },
+              { icon: HiOutlineRefresh, title: "Easy Returns", text: "Hassle-free returns" },
+              { icon: HiOutlineShieldCheck, title: "Secure Payment", text: "100% secure" },
+            ].map(({ icon: Icon, title, text }) => (
+              <div key={title} className="flex flex-col items-center gap-1">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primaryLight text-primary">
+                  <Icon size={20} />
+                </span>
+                <p className="text-xs font-semibold text-ink">{title}</p>
+                <p className="text-[11px] leading-tight text-stone">{text}</p>
               </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <HiOutlineRefresh className="mt-0.5 text-primary" size={20} />
-              <div>
-                <p className="font-semibold">Returns</p>
-                <p className="text-stone">7-day exchange</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <HiOutlineCreditCard className="mt-0.5 text-primary" size={20} />
-              <div>
-                <p className="font-semibold">Payment</p>
-                <p className="text-stone">Chapa, CBE bank transfer or cash on delivery</p>
-              </div>
-            </div>
+            ))}
           </div>
+        </div>
+      </div>
+
+      {/* ── Tabs ─────────────────────────────────────────────── */}
+      <div className="mt-14">
+        <div className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {TABS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => setTab(name)}
+              className={`-mb-px whitespace-nowrap border-b-2 pb-3 text-sm font-semibold transition-colors ${
+                tab === name
+                  ? "border-primary text-primary"
+                  : "border-transparent text-stone hover:text-ink"
+              }`}
+            >
+              {name === "Reviews" ? reviewsLabel : name}
+            </button>
+          ))}
+        </div>
+
+        <div className="max-w-3xl pt-6 text-sm leading-relaxed text-ink2">
+          {tab === "Description" && (
+            <p className="whitespace-pre-line">
+              {product.description || "No description available for this product yet."}
+            </p>
+          )}
+
+          {tab === "Reviews" && (
+            <div>
+              {product.rating > 0 ? (
+                <div className="flex items-center gap-4 rounded-2xl border border-border bg-white p-5 shadow-card">
+                  <span className="font-display text-4xl font-semibold text-ink">
+                    {product.rating.toFixed(1)}
+                  </span>
+                  <div>
+                    <Stars value={product.rating} size={18} />
+                    <p className="mt-1 text-xs text-stone">
+                      {product.reviews > 0
+                        ? `Based on ${product.reviews.toLocaleString()} reviews`
+                        : "Average customer rating"}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-stone">No reviews yet.</p>
+              )}
+            </div>
+          )}
+
+          {tab === "Shipping & Returns" && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <HiOutlineTruck className="mt-0.5 text-primary" size={20} />
+                <div>
+                  <p className="font-semibold text-ink">Delivery</p>
+                  <p className="text-stone">2–5 days, Addis Ababa</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <HiOutlineRefresh className="mt-0.5 text-primary" size={20} />
+                <div>
+                  <p className="font-semibold text-ink">Returns</p>
+                  <p className="text-stone">7-day exchange</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <HiOutlineShieldCheck className="mt-0.5 text-primary" size={20} />
+                <div>
+                  <p className="font-semibold text-ink">Payment</p>
+                  <p className="text-stone">Chapa, CBE bank transfer or cash on delivery</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -430,9 +538,11 @@ const ProductView = ({ id }) => {
 
       {/* Related products */}
       {related.length > 0 && (
-        <div className="mt-20">
-          <h2 className="mb-6 font-display text-2xl font-bold">From the same category</h2>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:gap-x-6">
+        <div className="mt-16">
+          <h2 className="mb-6 font-display text-2xl font-semibold text-ink md:text-3xl">
+            You May Also Like
+          </h2>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4 md:gap-x-6">
             {related.map((p) => (
               <ProductCard key={p.id || p._id} product={p} />
             ))}
@@ -451,16 +561,16 @@ const ProductView = ({ id }) => {
           <div className="flex items-center gap-3">
             <div className="min-w-0">
               <p className="truncate text-xs text-stone">{product.name}</p>
-              <p className="font-mono text-base font-bold">
+              <p className="text-base font-bold text-primary">
                 {currency} {product.price.toLocaleString()}
               </p>
             </div>
             <button
               type="button"
               onClick={handleAdd}
-              className="ml-auto h-11 shrink-0 rounded-xl bg-primary px-6 text-sm font-semibold text-white"
+              className="ml-auto h-11 shrink-0 rounded-full bg-rose-gradient px-6 text-sm font-semibold text-white shadow-soft"
             >
-              {added ? "Added ✓" : "Add to cart"}
+              {added ? "Added ✓" : "Add to Cart"}
             </button>
           </div>
         </div>
@@ -495,7 +605,7 @@ const ProductView = ({ id }) => {
           </button>
 
           <img
-            src={optimize(images[activeImg], 1600)}
+            src={cldImage(images[activeImg], { w: 1600, crop: "limit", q: "auto:good" })}
             alt={product.name}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90vh] max-w-[95vw] object-contain"

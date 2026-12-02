@@ -1,13 +1,44 @@
 import { useContext, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { HiOutlineAdjustments, HiOutlineX, HiOutlineViewGrid, HiOutlineViewList, HiStar } from "react-icons/hi";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  HiOutlineAdjustments,
+  HiOutlineX,
+  HiOutlineViewGrid,
+  HiOutlineViewList,
+  HiStar,
+  HiChevronLeft,
+  HiChevronRight,
+  HiChevronRight as HiCrumb,
+} from "react-icons/hi";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
+import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
 import ProductCard from "../components/ProductCard";
+import { cldImage } from "../lib/cloudinary";
 
 const PRICE_MAX = 4500;
+const PAGE_SIZE = 12;
+
+// Build a compact page list: 1 2 3 … 10
+const getPages = (total, current) => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, 2, current - 1, current, current + 1, total - 1, total]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push("…");
+    out.push(p);
+  });
+  return out;
+};
+
+const firstImage = (p) =>
+  p ? (Array.isArray(p.image) ? p.image[0] : p.image) : undefined;
 
 const Shop = () => {
   const { products, categories, addToCart } = useContext(ShopContext);
+  const sf = useStorefrontTheme();
+  const t = { ...SF_DEFAULTS, ...sf };
+
   const [params, setParams] = useSearchParams();
   const activeCat = params.get("cat") || "";
   const query = params.get("q") || "";
@@ -17,6 +48,15 @@ const Shop = () => {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [view, setView] = useState("grid");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Page resets automatically whenever any filter changes
+  const filterKey = JSON.stringify([activeCat, query, sort, priceMax, minRating, inStockOnly]);
+  const [pageState, setPageState] = useState({ key: "", page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (p) => {
+    setPageState({ key: filterKey, page: p });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const filtered = useMemo(() => {
     let list = [...products];
@@ -31,9 +71,22 @@ const Shop = () => {
     return list;
   }, [products, activeCat, query, sort, priceMax, minRating, inStockOnly]);
 
+  const categoryCounts = useMemo(() => {
+    const counts = {};
+    products.forEach((p) => {
+      counts[p.category] = (counts[p.category] || 0) + 1;
+    });
+    return counts;
+  }, [products]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   const setCat = (cat) => {
     const next = new URLSearchParams(params);
-    if (cat) next.set("cat", cat); else next.delete("cat");
+    if (cat) next.set("cat", cat);
+    else next.delete("cat");
     next.delete("q");
     setParams(next);
   };
@@ -43,38 +96,69 @@ const Shop = () => {
     setMinRating(0);
     setInStockOnly(false);
     setSort("default");
+    if (activeCat) setCat("");
   };
 
-  const activeFilterCount = (activeCat ? 1 : 0) + (priceMax < PRICE_MAX ? 1 : 0) + (minRating > 0 ? 1 : 0) + (inStockOnly ? 1 : 0);
+  const activeFilterCount =
+    (activeCat ? 1 : 0) +
+    (priceMax < PRICE_MAX ? 1 : 0) +
+    (minRating > 0 ? 1 : 0) +
+    (inStockOnly ? 1 : 0);
 
-  const FilterPanel = () => (
+  const activeCatLabel = categories.find((c) => c.id === activeCat)?.label;
+  const bannerImage = t.shopBannerUrl || firstImage(products[2]) || firstImage(products[0]);
+
+  const checkbox = (checked) => (
+    <span
+      className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border transition-colors ${
+        checked ? "border-primary bg-primary" : "border-border bg-white"
+      }`}
+    >
+      {checked && (
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+          <path d="M2.5 6.2l2.4 2.4 4.6-5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </span>
+  );
+
+  // Plain function (not a component) so inputs keep focus while dragging
+  const renderFilters = () => (
     <>
-      <div className="mb-7">
-        <h3 className="font-display text-sm font-semibold mb-3">Category</h3>
-        <ul className="space-y-1.5">
-          <li>
-            <button
-              onClick={() => setCat("")}
-              className={`w-full text-left text-sm px-3 py-2 rounded-lg transition-colors ${!activeCat ? "bg-primaryLight text-primary font-medium" : "text-stone hover:bg-surface"}`}
-            >
-              All categories
-            </button>
-          </li>
-          {categories.map((c) => (
-            <li key={c.id}>
-              <button
-                onClick={() => setCat(c.id)}
-                className={`w-full text-left text-sm px-3 py-2 rounded-lg transition-colors ${activeCat === c.id ? "bg-primaryLight text-primary font-medium" : "text-stone hover:bg-surface"}`}
-              >
-                {c.label}
-              </button>
-            </li>
-          ))}
+      <div className="mb-5 flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold text-ink">Filters</h2>
+        {activeFilterCount > 0 && (
+          <button onClick={resetFilters} className="text-xs font-semibold text-primary hover:underline">
+            Clear All
+          </button>
+        )}
+      </div>
+
+      <div className="mb-6">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Category</h3>
+        <ul className="space-y-1">
+          {categories.map((c) => {
+            const checked = activeCat === c.id;
+            return (
+              <li key={c.id}>
+                <button
+                  onClick={() => setCat(checked ? "" : c.id)}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${
+                    checked ? "text-primary font-medium" : "text-ink2 hover:bg-blush"
+                  }`}
+                >
+                  {checkbox(checked)}
+                  <span className="flex-1">{c.label}</span>
+                  <span className="text-xs text-stone">({categoryCounts[c.id] || 0})</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
-      <div className="mb-7">
-        <h3 className="font-display text-sm font-semibold mb-3">Max price</h3>
+      <div className="mb-6 border-t border-border pt-5">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Price Range</h3>
         <input
           type="range"
           min="500"
@@ -84,21 +168,26 @@ const Shop = () => {
           onChange={(e) => setPriceMax(Number(e.target.value))}
           className="w-full accent-primary"
         />
-        <div className="flex justify-between text-xs text-stone mt-1 font-mono">
+        <div className="mt-1 flex justify-between text-xs text-stone">
           <span>{currency} 500</span>
-          <span className="font-semibold text-ink">{currency} {priceMax.toLocaleString()}</span>
+          <span className="font-semibold text-primary">
+            {currency} {priceMax.toLocaleString()}
+          </span>
         </div>
       </div>
 
-      <div className="mb-7">
-        <h3 className="font-display text-sm font-semibold mb-3">Minimum rating</h3>
-        <div className="flex flex-col gap-1.5">
+      <div className="mb-6 border-t border-border pt-5">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Minimum rating</h3>
+        <div className="flex flex-col gap-1">
           {[4.5, 4, 3].map((r) => (
             <button
               key={r}
               onClick={() => setMinRating(minRating === r ? 0 : r)}
-              className={`flex items-center gap-2 text-sm px-3 py-2 rounded-lg transition-colors ${minRating === r ? "bg-primaryLight text-primary font-medium" : "text-stone hover:bg-surface"}`}
+              className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors ${
+                minRating === r ? "text-primary font-medium" : "text-ink2 hover:bg-blush"
+              }`}
             >
+              {checkbox(minRating === r)}
               <HiStar className="text-warning" size={14} />
               {r}+ & up
             </button>
@@ -106,99 +195,60 @@ const Shop = () => {
         </div>
       </div>
 
-      <div className="mb-7">
-        <h3 className="font-display text-sm font-semibold mb-3">Availability</h3>
-        <label className="flex items-center gap-2.5 text-sm text-stone cursor-pointer">
-          <input
-            type="checkbox"
-            checked={inStockOnly}
-            onChange={(e) => setInStockOnly(e.target.checked)}
-            className="w-4 h-4 rounded accent-primary"
-          />
+      <div className="border-t border-border pt-5">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Availability</h3>
+        <button
+          onClick={() => setInStockOnly(!inStockOnly)}
+          className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors ${
+            inStockOnly ? "text-primary font-medium" : "text-ink2 hover:bg-blush"
+          }`}
+        >
+          {checkbox(inStockOnly)}
           In stock only
-        </label>
-      </div>
-
-      {activeFilterCount > 0 && (
-        <button onClick={resetFilters} className="w-full text-center text-sm font-medium text-primary border border-primaryLight rounded-lg py-2 hover:bg-primaryLight transition-colors">
-          Clear all filters
         </button>
-      )}
+      </div>
     </>
   );
 
+  const chip =
+    "flex items-center gap-1.5 bg-primaryLight text-primary text-xs font-medium px-3 py-1.5 rounded-full";
+
   return (
-    <div className="max-w-7xl mx-auto px-5 md:px-8 py-10">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
-        <div>
-          <span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">Shop</span>
-          <h1 className="font-display text-3xl md:text-4xl font-bold mt-1">
-            {query ? `Results for "${query}"` : activeCat ? categories.find((c) => c.id === activeCat)?.label : "All products"}
+    <div className="mx-auto max-w-7xl px-5 py-6 md:px-8 md:py-8">
+      {/* Banner */}
+      <div className="relative mb-8 overflow-hidden rounded-3xl border border-border bg-blush-gradient shadow-card">
+        {bannerImage && (
+          <img
+            src={cldImage(bannerImage, { w: 1000, h: 320, crop: "fill" })}
+            alt=""
+            fetchPriority="high"
+            className="absolute inset-y-0 right-0 hidden h-full w-3/5 object-cover md:block md:[mask-image:linear-gradient(to_right,transparent,black_40%)]"
+          />
+        )}
+        <div className="relative z-10 px-7 py-9 md:px-12 md:py-12">
+          <nav className="mb-3 flex items-center gap-1.5 text-xs text-stone" aria-label="Breadcrumb">
+            <Link to="/" className="hover:text-primary">Home</Link>
+            <HiCrumb size={12} />
+            <span className="text-ink2">Shop</span>
+          </nav>
+          <h1 className="font-display text-3xl font-medium text-ink md:text-5xl">
+            {query
+              ? `Results for "${query}"`
+              : activeCatLabel || "Shop Our Collection"}
           </h1>
-          <p className="text-stone text-sm mt-1">{filtered.length} item{filtered.length !== 1 ? "s" : ""} found</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className="border border-border bg-white rounded-lg px-3 py-2.5 text-sm font-medium shadow-card focus:outline-none focus:ring-2 focus:ring-primary/30">
-            <option value="default">Sort: Featured</option>
-            <option value="low">Price: Low to high</option>
-            <option value="high">Price: High to low</option>
-            <option value="rating">Top rated</option>
-          </select>
-
-          <div className="hidden sm:flex items-center border border-border rounded-lg bg-white shadow-card overflow-hidden">
-            <button onClick={() => setView("grid")} className={`p-2.5 transition-colors ${view === "grid" ? "bg-primaryLight text-primary" : "text-stone hover:bg-surface"}`} aria-label="Grid view">
-              <HiOutlineViewGrid size={18} />
-            </button>
-            <button onClick={() => setView("list")} className={`p-2.5 transition-colors ${view === "list" ? "bg-primaryLight text-primary" : "text-stone hover:bg-surface"}`} aria-label="List view">
-              <HiOutlineViewList size={18} />
-            </button>
-          </div>
-
-          <button onClick={() => setFiltersOpen(true)} className="lg:hidden flex items-center gap-2 border border-border bg-white rounded-lg px-3 py-2.5 text-sm font-medium shadow-card">
-            <HiOutlineAdjustments size={18} />
-            Filters
-            {activeFilterCount > 0 && <span className="bg-primary text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">{activeFilterCount}</span>}
-          </button>
+          <p className="mt-2 text-sm text-ink2 md:text-base">
+            {query || activeCatLabel
+              ? `${filtered.length} item${filtered.length !== 1 ? "s" : ""} found`
+              : "Find your perfect style."}
+          </p>
         </div>
       </div>
 
-      {/* Active filter chips */}
-      {activeFilterCount > 0 && (
-        <div className="flex flex-wrap gap-2 mb-6">
-          {activeCat && (
-            <span className="flex items-center gap-1.5 bg-primaryLight text-primary text-xs font-medium px-3 py-1.5 rounded-full">
-              {categories.find((c) => c.id === activeCat)?.label}
-              <HiOutlineX className="cursor-pointer" size={14} onClick={() => setCat("")} />
-            </span>
-          )}
-          {priceMax < PRICE_MAX && (
-            <span className="flex items-center gap-1.5 bg-primaryLight text-primary text-xs font-medium px-3 py-1.5 rounded-full">
-              Under {currency} {priceMax.toLocaleString()}
-              <HiOutlineX className="cursor-pointer" size={14} onClick={() => setPriceMax(PRICE_MAX)} />
-            </span>
-          )}
-          {minRating > 0 && (
-            <span className="flex items-center gap-1.5 bg-primaryLight text-primary text-xs font-medium px-3 py-1.5 rounded-full">
-              {minRating}+ stars
-              <HiOutlineX className="cursor-pointer" size={14} onClick={() => setMinRating(0)} />
-            </span>
-          )}
-          {inStockOnly && (
-            <span className="flex items-center gap-1.5 bg-primaryLight text-primary text-xs font-medium px-3 py-1.5 rounded-full">
-              In stock only
-              <HiOutlineX className="cursor-pointer" size={14} onClick={() => setInStockOnly(false)} />
-            </span>
-          )}
-        </div>
-      )}
-
-      <div className="flex gap-10">
+      <div className="flex gap-8">
         {/* Desktop sidebar */}
-        <aside className="hidden lg:block w-64 shrink-0">
-          <div className="bg-white border border-border rounded-2xl p-5 shadow-card sticky top-24">
-            <FilterPanel />
+        <aside className="hidden w-64 shrink-0 lg:block">
+          <div className="sticky top-24 rounded-2xl border border-border bg-white p-5 shadow-card">
+            {renderFilters()}
           </div>
         </aside>
 
@@ -206,72 +256,218 @@ const Shop = () => {
         {filtersOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div className="absolute inset-0 bg-ink/40" onClick={() => setFiltersOpen(false)} />
-            <div className="absolute right-0 top-0 h-full w-80 max-w-[85%] bg-white p-5 overflow-y-auto shadow-dropdown">
-              <div className="flex items-center justify-between mb-5">
-                <h2 className="font-display text-lg font-bold">Filters</h2>
+            <div className="absolute right-0 top-0 h-full w-80 max-w-[85%] overflow-y-auto bg-white p-5 shadow-dropdown">
+              <div className="mb-2 flex justify-end">
                 <button onClick={() => setFiltersOpen(false)} aria-label="Close filters">
                   <HiOutlineX size={22} />
                 </button>
               </div>
-              <FilterPanel />
+              {renderFilters()}
             </div>
           </div>
         )}
 
         {/* Results */}
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
+          {/* Toolbar */}
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-stone">
+              {filtered.length} item{filtered.length !== 1 ? "s" : ""}
+            </p>
+
+            <div className="flex items-center gap-2.5">
+              <label className="hidden text-sm text-stone sm:block" htmlFor="sort">
+                Sort by:
+              </label>
+              <select
+                id="sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="rounded-full border border-border bg-white px-4 py-2 text-sm font-medium text-ink shadow-card focus:outline-none focus:ring-2 focus:ring-primary/30"
+              >
+                <option value="default">Popularity</option>
+                <option value="low">Price: Low to high</option>
+                <option value="high">Price: High to low</option>
+                <option value="rating">Top rated</option>
+              </select>
+
+              <div className="hidden items-center overflow-hidden rounded-full border border-border bg-white shadow-card sm:flex">
+                <button
+                  onClick={() => setView("grid")}
+                  className={`p-2.5 transition-colors ${view === "grid" ? "bg-primaryLight text-primary" : "text-stone hover:bg-blush"}`}
+                  aria-label="Grid view"
+                >
+                  <HiOutlineViewGrid size={18} />
+                </button>
+                <button
+                  onClick={() => setView("list")}
+                  className={`p-2.5 transition-colors ${view === "list" ? "bg-primaryLight text-primary" : "text-stone hover:bg-blush"}`}
+                  aria-label="List view"
+                >
+                  <HiOutlineViewList size={18} />
+                </button>
+              </div>
+
+              <button
+                onClick={() => setFiltersOpen(true)}
+                className="flex items-center gap-2 rounded-full border border-border bg-white px-4 py-2 text-sm font-medium shadow-card lg:hidden"
+              >
+                <HiOutlineAdjustments size={18} />
+                Filters
+                {activeFilterCount > 0 && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Active filter chips */}
+          {activeFilterCount > 0 && (
+            <div className="mb-5 flex flex-wrap gap-2">
+              {activeCat && (
+                <span className={chip}>
+                  {activeCatLabel}
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => setCat("")} />
+                </span>
+              )}
+              {priceMax < PRICE_MAX && (
+                <span className={chip}>
+                  Under {currency} {priceMax.toLocaleString()}
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => setPriceMax(PRICE_MAX)} />
+                </span>
+              )}
+              {minRating > 0 && (
+                <span className={chip}>
+                  {minRating}+ stars
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => setMinRating(0)} />
+                </span>
+              )}
+              {inStockOnly && (
+                <span className={chip}>
+                  In stock only
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => setInStockOnly(false)} />
+                </span>
+              )}
+            </div>
+          )}
+
           {filtered.length === 0 ? (
-            <div className="text-center py-20 bg-surface rounded-2xl border border-border">
-              <p className="font-display text-lg font-semibold">No products match your filters</p>
-              <p className="text-stone text-sm mt-1">Try adjusting price, rating, or category.</p>
-              <button onClick={resetFilters} className="mt-4 text-sm font-medium text-primary">Reset filters</button>
+            <div className="rounded-2xl border border-border bg-white py-20 text-center shadow-card">
+              <p className="font-display text-lg font-semibold text-ink">No products match your filters</p>
+              <p className="mt-1 text-sm text-stone">Try adjusting price, rating, or category.</p>
+              <button onClick={resetFilters} className="btn-rose mt-5 !py-2 text-sm">
+                Reset filters
+              </button>
             </div>
           ) : view === "grid" ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-10">
-              {filtered.map((p) => (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-5">
+              {pageItems.map((p) => (
                 <ProductCard key={p.id || p._id} product={p} />
               ))}
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              {filtered.map((p) => {
+              {pageItems.map((p) => {
                 const stock = stockStatus(p.stock ?? 99);
+                const img = firstImage(p);
+                const out = (p.stock ?? 99) <= 0;
                 return (
-                  <div key={p.id || p._id} className="flex gap-4 bg-white border border-border rounded-2xl p-4 shadow-card">
-                    <img src={Array.isArray(p.image) ? p.image[0] : p.image} alt={p.name} className="w-24 h-28 object-cover rounded-xl shrink-0" />
-                    <div className="flex-1 min-w-0">
+                  <div
+                    key={p.id || p._id}
+                    className="flex gap-4 rounded-2xl border border-border bg-white p-3 shadow-card"
+                  >
+                    <Link to={`/product/${p.id || p._id}`} className="shrink-0">
+                      {img && (
+                        <img
+                          src={cldImage(img, { w: 200, h: 250, crop: "fill" })}
+                          alt={p.name}
+                          loading="lazy"
+                          className="h-28 w-24 rounded-xl bg-blush object-cover"
+                        />
+                      )}
+                    </Link>
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <h3 className="font-display font-semibold">{p.name}</h3>
-                          <p className="text-xs text-stone uppercase tracking-wide mt-0.5">{p.category}</p>
+                          <Link to={`/product/${p.id || p._id}`}>
+                            <h3 className="font-display font-semibold text-ink hover:text-primary">{p.name}</h3>
+                          </Link>
+                          <p className="mt-0.5 text-xs capitalize text-stone">{p.category}</p>
                         </div>
-                        <span className="font-mono font-semibold text-sm whitespace-nowrap">{currency} {p.price.toLocaleString()}</span>
+                        <span className="whitespace-nowrap text-sm font-bold text-primary">
+                          {currency} {p.price.toLocaleString()}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-3 mt-2 text-xs">
-                        <div className="flex items-center gap-1 text-stone">
-                          <HiStar className="text-warning" size={14} />
-                          <span className="font-medium text-ink">{p.rating}</span>
-                          <span>({p.reviews})</span>
-                        </div>
+                      <div className="mt-2 flex items-center gap-3 text-xs">
+                        {(p.rating > 0 || p.reviews > 0) && (
+                          <div className="flex items-center gap-1 text-stone">
+                            <HiStar className="text-warning" size={14} />
+                            <span className="font-medium text-ink">{p.rating}</span>
+                            <span>({p.reviews})</span>
+                          </div>
+                        )}
                         <div className={`flex items-center gap-1.5 font-medium ${stock.text}`}>
                           <span className={`stock-dot ${stock.dot}`}></span>
                           {stock.label}
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 mt-3">
-                        <button
-                          onClick={() => (p.stock ?? 99) > 0 && addToCart(p.id || p._id)}
-                          disabled={(p.stock ?? 99) <= 0}
-                          className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${(p.stock ?? 99) <= 0 ? "bg-surface text-stoneLight cursor-not-allowed" : "bg-primary text-white hover:bg-primaryDark"}`}
-                        >
-                          Add to cart
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => !out && addToCart(p.id || p._id)}
+                        disabled={out}
+                        className={`mt-3 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                          out
+                            ? "cursor-not-allowed bg-surface text-stoneLight"
+                            : "bg-primary text-white hover:bg-primaryDark"
+                        }`}
+                      >
+                        Add to cart
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <nav className="mt-10 flex items-center justify-center gap-1.5" aria-label="Pagination">
+              <button
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-ink2 transition-colors hover:bg-blush disabled:opacity-40"
+                aria-label="Previous page"
+              >
+                <HiChevronLeft size={16} />
+              </button>
+              {getPages(totalPages, currentPage).map((p, i) =>
+                p === "…" ? (
+                  <span key={`gap-${i}`} className="px-1 text-stone">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    onClick={() => setPage(p)}
+                    className={`h-9 min-w-[2.25rem] rounded-full px-3 text-sm font-medium transition-colors ${
+                      p === currentPage
+                        ? "bg-primary text-white shadow-soft"
+                        : "border border-border bg-white text-ink2 hover:bg-blush"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+              <button
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-ink2 transition-colors hover:bg-blush disabled:opacity-40"
+                aria-label="Next page"
+              >
+                <HiChevronRight size={16} />
+              </button>
+            </nav>
           )}
         </div>
       </div>
