@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { adminLogin } from "../../api";
 import { YunaFlower } from "../../components/YunaLogo";
 import { ADMIN_TOKEN_KEY } from "../../lib/tokens";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from || "/admin";
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,7 +20,7 @@ const AdminLogin = () => {
       const data = await adminLogin(form.email, form.password);
       if (data.success) {
         localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
-        navigate("/admin");
+        navigate(from, { replace: true });
       } else {
         setError(data.message || "Invalid credentials");
       }

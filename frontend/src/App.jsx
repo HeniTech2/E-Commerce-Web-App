@@ -31,6 +31,7 @@ import AdminMessages from "./admin/pages/Messages";
 import Faq from "./pages/Faq";
 import TrackOrder from "./pages/TrackOrder";
 import { ThemeProvider } from "./admin/context/ThemeContext";
+import RequireAdmin from "./admin/components/RequireAdmin";
 import { StorefrontThemeProvider } from "./context/StorefrontThemeContext";
 import StorefrontBackground from "./components/StorefrontBackground";
 import ChatWidget from "./components/ChatWidget";
@@ -43,9 +44,11 @@ function App() {
       <Route
         path="/admin"
         element={
-          <ThemeProvider>
-            <AdminLayout />
-          </ThemeProvider>
+          <RequireAdmin>
+            <ThemeProvider>
+              <AdminLayout />
+            </ThemeProvider>
+          </RequireAdmin>
         }
       >
         <Route index element={<Dashboard />} />
