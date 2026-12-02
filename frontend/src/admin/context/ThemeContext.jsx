@@ -5,16 +5,16 @@ const ThemeContext = createContext(null);
 
 export const DEFAULT_THEME = {
   // ── Admin panel ──────────────────────────────────────────────
-  primaryColor: "#4F46E5",
-  accentColor: "#A5B4FC",
-  sidebarBg: "#0F172A",
-  sidebarText: "#FFFFFF",
-  dashboardBg: "#F8FAFC",
+  primaryColor: "#C85A7C",
+  accentColor: "#F2A9BD",
+  sidebarBg: "#FFF5F7",
+  sidebarText: "#3B2A33",
+  dashboardBg: "#FDF2F4",
   cardBg: "#FFFFFF",
   fontFamily: "Inter",
   fontSize: "14",
-  borderRadius: "12",
-  brandName: "Marqato",
+  borderRadius: "16",
+  brandName: "Yuna",
   welcomeMsg: "Welcome back 👋",
   logoUrl: "",
   bgImageUrl: "",
@@ -25,34 +25,33 @@ export const DEFAULT_THEME = {
   storefrontBgOverlay: 0.35,
 
   // ── Storefront colors & fonts ────────────────────────────────
-  sfPrimaryColor: "#4F46E5",
+  sfPrimaryColor: "#C85A7C",
   sfFontFamily: "Inter",
 
   // ── Announcement bar ─────────────────────────────────────────
   announcementEnabled: false,
-  announcementText: "Free shipping on orders over 500 ETB 🎉",
-  announcementBg: "#4F46E5",
+  announcementText: "Get 20% off your first order — use code YUNA20",
+  announcementBg: "#C85A7C",
   announcementColor: "#FFFFFF",
 
   // ── Hero section ─────────────────────────────────────────────
-  heroTitle: "Everything from the market,",
-  heroTitleAccent: "nothing like the market.",
-  heroSubtitle:
-    "Hand-picked goods from Merkato's stalls — habesha wear, coffee ceremony sets, jewelry and leatherwork — shipped across Ethiopia and beyond.",
-  heroBadge: "Addis Ababa · New for 2026",
-  heroPrimaryBtn: "Browse products",
+  heroTitle: "Discover Your",
+  heroTitleAccent: "Perfect Style",
+  heroSubtitle: "Fashion, beauty and more — all in one place.",
+  heroBadge: "",
+  heroPrimaryBtn: "Shop Now",
   heroSecondaryBtn: "Our story",
   heroBannerUrl: "",
 
   // ── Section titles ────────────────────────────────────────────
-  featuredTitle: "Best pickings this week",
-  categoryTitle: "Browse by category",
+  featuredTitle: "Best Sellers",
+  categoryTitle: "Shop by Category",
 
   // ── Navbar ───────────────────────────────────────────────────
   navBg: "#FFFFFF",
-  navText: "#1C1917",
-  navLinkColor: "#1C1917",
-  navLinkHover: "#4F46E5",
+  navText: "#3B2A33",
+  navLinkColor: "#3B2A33",
+  navLinkHover: "#C85A7C",
 
   // ── Section backgrounds ───────────────────────────────────────
   heroSectionBg: "",
@@ -66,6 +65,37 @@ export const DEFAULT_THEME = {
   newsletterSectionBg: "",
   newsletterSectionColor: "",
 };
+
+// Old Marqato (indigo / dark sidebar) defaults. If the database still holds one
+// of these exact values it is treated as "not customised", so the Yuna default
+// is used instead. Anything you really changed in Settings is kept.
+const LEGACY_DEFAULTS = {
+  primaryColor: ["#4F46E5"],
+  accentColor: ["#A5B4FC"],
+  sidebarBg: ["#0F172A"],
+  sidebarText: ["#FFFFFF"],
+  dashboardBg: ["#F8FAFC"],
+  borderRadius: ["12"],
+  sfPrimaryColor: ["#4F46E5"],
+  announcementBg: ["#4F46E5"],
+  announcementText: ["Free shipping on orders over 500 ETB 🎉"],
+  navText: ["#1C1917"],
+  navLinkColor: ["#1C1917"],
+  navLinkHover: ["#4F46E5"],
+  heroTitle: ["Everything from the market,"],
+  heroTitleAccent: ["nothing like the market."],
+  heroSubtitle: [
+    "Hand-picked goods from Merkato's stalls — habesha wear, coffee ceremony sets, jewelry and leatherwork — shipped across Ethiopia and beyond.",
+  ],
+  heroBadge: ["Addis Ababa · New for 2026"],
+  heroPrimaryBtn: ["Browse products"],
+  featuredTitle: ["Best pickings this week"],
+  categoryTitle: ["Browse by category"],
+};
+
+const isLegacy = (key, value) =>
+  typeof value === "string" &&
+  (LEGACY_DEFAULTS[key] || []).some((v) => v.toLowerCase() === value.toLowerCase());
 
 export const AVAILABLE_FONTS = [
   "Inter",
@@ -120,7 +150,7 @@ export const ThemeProvider = ({ children }) => {
           // Only override keys that have a real non-empty value saved
           const overrides = {};
           Object.entries(data.settings).forEach(([k, v]) => {
-            if (v !== "" && v !== null && v !== undefined) {
+            if (v !== "" && v !== null && v !== undefined && !isLegacy(k, v)) {
               overrides[k] = v;
             }
           });
