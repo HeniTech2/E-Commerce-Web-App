@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { HiCheck, HiOutlineSearch } from "react-icons/hi";
+import { HiCheck, HiOutlineSearch, HiArrowRight } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
 import { getOrderById } from "../api";
 
@@ -55,7 +55,7 @@ const TrackOrder = () => {
   return (
     <div className="mx-auto max-w-3xl px-5 py-12 md:px-8 md:py-16">
       <h1 className="font-display text-3xl font-semibold text-ink md:text-4xl">Track Your Order</h1>
-      <p className="mt-1 text-sm text-stone">Enter your order number to see where it is.</p>
+      <p className="mt-1 text-sm text-stone">Stay updated on your order status.</p>
 
       <form onSubmit={find} className="mt-6 flex gap-2">
         <div className="relative flex-1">
@@ -75,15 +75,17 @@ const TrackOrder = () => {
 
       {order && (
         <div className="mt-8 rounded-3xl border border-border bg-white p-6 shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-stone">Order</p>
-              <p className="font-display text-xl font-semibold text-ink">#{String(order.id).slice(0, 8).toUpperCase()}</p>
+              <p className="font-display text-xl font-semibold text-ink">Order #{String(order.id).slice(0, 8).toUpperCase()}</p>
+              <p className="mt-0.5 text-sm text-stone">
+                <span className={`font-semibold ${order.status === "Delivered" ? "text-success" : "text-primary"}`}>{order.status}</span>
+                {" · "}Placed {fmt(order.date)} · {currency} {Number(order.amount).toLocaleString()}
+              </p>
             </div>
-            <div className="text-right text-sm text-stone">
-              <p>Placed {fmt(order.date)}</p>
-              <p className="font-semibold text-ink">{currency} {Number(order.amount).toLocaleString()}</p>
-            </div>
+            <Link to="/orders" className="btn-outline-rose !px-5 !py-2 text-sm">
+              View Details <HiArrowRight />
+            </Link>
           </div>
 
           {rejected || pending ? (
@@ -109,6 +111,7 @@ const TrackOrder = () => {
                       {done ? <HiCheck size={16} /> : <span className="text-xs">{i + 1}</span>}
                     </span>
                     <span className={`mt-2 text-[11px] font-medium leading-tight sm:text-xs ${done ? "text-ink" : "text-stone"}`}>{s.label}</span>
+                    {i === 0 && <span className="mt-0.5 text-[10px] text-stone">{fmt(order.date)}</span>}
                   </li>
                 );
               })}

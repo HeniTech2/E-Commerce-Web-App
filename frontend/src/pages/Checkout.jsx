@@ -266,8 +266,7 @@ const Checkout = () => {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
-      <h1 className="mb-2 font-display text-3xl font-medium text-ink md:text-4xl">Checkout</h1>
-      <p className="mb-8 text-sm text-stone">Just a few steps to complete your order.</p>
+      <h1 className="mb-8 font-display text-3xl font-medium text-ink md:text-4xl">Checkout</h1>
 
       {/* Steps */}
       <div className="mb-10 flex items-center justify-center md:justify-start">
@@ -317,7 +316,14 @@ const Checkout = () => {
           {step === 1 && (
             <div className="space-y-6">
               <div className={card}>
-                <h2 className="mb-4 font-display text-lg font-semibold text-ink">Shipping Address</h2>
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-display text-lg font-semibold text-ink">Shipping Address</h2>
+                  {addresses.length > 0 && addresses.length < 5 && selectedAddressId !== null && (
+                    <button type="button" onClick={pickNew} className="text-xs font-semibold text-primary hover:underline">
+                      + Add New Address
+                    </button>
+                  )}
+                </div>
 
                 {addresses.length > 0 && (
                   <div className="mb-4 space-y-3">
@@ -581,11 +587,8 @@ const Checkout = () => {
         </div>
 
         {/* Summary */}
-        <div className="h-fit overflow-hidden rounded-2xl border border-border bg-white shadow-card lg:sticky lg:top-24">
-          <div className="border-b border-border bg-blush-gradient px-6 py-4">
-            <h2 className="font-display text-xl font-semibold text-ink">Order Summary</h2>
-          </div>
-          <div className="p-6">
+        <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
+          <h2 className="mb-4 font-display text-xl font-semibold text-ink">Order Summary</h2>
           <div className="mb-4 space-y-3 border-b border-border pb-4">
             {cartItems.map(({ id, size, qty, product }) => {
               const img = Array.isArray(product.image) ? product.image[0] : product.image;
@@ -635,7 +638,10 @@ const Checkout = () => {
               <span className="text-primary">{currency} {total.toLocaleString()}</span>
             </div>
           </div>
-          </div>
+          <p className="mt-4 flex items-center gap-2 border-t border-border pt-4 text-[11px] text-stone">
+            <HiOutlineLockClosed size={14} className="shrink-0 text-primary" />
+            Your payment information is secure and encrypted.
+          </p>
         </div>
       </div>
     </div>

@@ -99,7 +99,7 @@ const OrderSuccess = () => {
           </div>
 
           <h1 className="mb-3 font-display text-3xl font-semibold text-ink md:text-4xl">
-            Order Confirmed!
+            Order Placed Successfully!
           </h1>
           <p className="mx-auto max-w-md text-sm leading-relaxed text-ink2">
             {order
@@ -108,8 +108,8 @@ const OrderSuccess = () => {
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/orders" className="btn-rose !py-3 text-sm">
-              View Order Details <HiArrowRight />
+            <Link to="/track" className="btn-rose !py-3 text-sm">
+              Track Order <HiArrowRight />
             </Link>
             <Link to="/shop" className="btn-outline-rose !py-3 text-sm">
               Continue Shopping
