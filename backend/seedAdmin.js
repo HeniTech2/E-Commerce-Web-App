@@ -11,6 +11,8 @@ const categories = [
   { name: "Shoes", slug: "shoes", description: "Sneakers, sandals, boots and heels.", order: 5 },
   { name: "Bags & Leather", slug: "leather", description: "Bags, belts and boots in full-grain leather.", order: 6 },
   { name: "Jewelry & Accessories", slug: "jewelry", description: "Necklaces, rings, scarves and watches.", order: 7 },
+  { name: "Coffee & Ceremony", slug: "coffee", description: "Jebena sets, cups and everything for the ceremony.", order: 8 },
+  { name: "Home & Decor", slug: "home", description: "Baskets, textiles and warm home pieces.", order: 9 },
 ];
 
 const coupons = [

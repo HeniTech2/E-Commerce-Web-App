@@ -23,6 +23,8 @@ export const categories = [
   { id: "shoes", label: "Shoes", seal: "Comfort" },
   { id: "leather", label: "Bags & Leather", seal: "Crafted" },
   { id: "jewelry", label: "Jewelry & Accessories", seal: "Handmade" },
+  { id: "coffee", label: "Coffee & Ceremony", seal: "Original" },
+  { id: "home", label: "Home & Decor", seal: "Curated" },
 ];
 
 export const stockStatus = (stock) => {
