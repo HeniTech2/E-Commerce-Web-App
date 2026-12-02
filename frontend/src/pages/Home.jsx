@@ -269,7 +269,13 @@ const Home = () => {
       </section>
 
       {/* ── Product photo marquee ─────────────────────────────── */}
-      <ProductMarquee products={products} />
+      {t.productMarqueeEnabled && (
+        <ProductMarquee
+          products={products}
+          title={t.productMarqueeTitle || "Just In"}
+          subtitle={t.productMarqueeSubtitle || ""}
+        />
+      )}
 
       {/* ── Custom sections created in Admin Customizer ─────────── */}
       <DynamicSections />

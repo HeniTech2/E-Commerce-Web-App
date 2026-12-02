@@ -34,6 +34,17 @@ export const DEFAULT_THEME = {
   announcementBg: "#C85A7C",
   announcementColor: "#FFFFFF",
 
+  // ── Scrolling marquee bar (site-wide, above the navbar) ──
+  marqueeEnabled: true,
+  marqueeText:
+    "Flat ETB 150 delivery\n7-day easy exchange\nPay with Chapa, telebirr, CBE or cash on delivery\nNew arrivals every week",
+  marqueeBg: "#3B2430",
+  marqueeColor: "#FFFFFF",
+  // ── Product photo marquee (home page) ──
+  productMarqueeEnabled: true,
+  productMarqueeTitle: "Just In",
+  productMarqueeSubtitle: "Fresh picks from the shop",
+
   // ── Hero section ─────────────────────────────────────────────
   heroTitle: "Discover Your",
   heroTitleAccent: "Perfect Style",
@@ -135,6 +146,9 @@ const coerceSettings = (raw) => {
   s.announcementEnabled =
     s.announcementEnabled === "true" || s.announcementEnabled === true;
   s.darkMode = s.darkMode === "true" || s.darkMode === true;
+  s.marqueeEnabled = s.marqueeEnabled !== "false" && s.marqueeEnabled !== false;
+  s.productMarqueeEnabled =
+    s.productMarqueeEnabled !== "false" && s.productMarqueeEnabled !== false;
   return s;
 };
 

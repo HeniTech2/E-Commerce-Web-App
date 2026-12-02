@@ -15,6 +15,16 @@ export const SF_DEFAULTS = {
   announcementText: "Get 20% off your first order — use code YUNA20",
   announcementBg: "#C85A7C",
   announcementColor: "#FFFFFF",
+  // ── Scrolling marquee bar (site-wide, above the navbar) ──
+  marqueeEnabled: true,
+  marqueeText:
+    "Flat ETB 150 delivery\n7-day easy exchange\nPay with Chapa, telebirr, CBE or cash on delivery\nNew arrivals every week",
+  marqueeBg: "#3B2430",
+  marqueeColor: "#FFFFFF",
+  // ── Product photo marquee (home page) ──
+  productMarqueeEnabled: true,
+  productMarqueeTitle: "Just In",
+  productMarqueeSubtitle: "Fresh picks from the shop",
   // hero
   heroTitle: "Discover Your",
   heroTitleAccent: "Perfect Style",
@@ -106,6 +116,12 @@ const buildTheme = (rawSettings) => {
     announcementEnabled:
       settings.announcementEnabled === "true" ||
       settings.announcementEnabled === true,
+    // these two default to ON unless the admin switched them off
+    marqueeEnabled:
+      settings.marqueeEnabled !== "false" && settings.marqueeEnabled !== false,
+    productMarqueeEnabled:
+      settings.productMarqueeEnabled !== "false" &&
+      settings.productMarqueeEnabled !== false,
   };
 };
 

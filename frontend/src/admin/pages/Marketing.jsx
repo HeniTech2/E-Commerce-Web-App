@@ -27,14 +27,14 @@ const Marketing = () => {
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatTile icon={HiOutlineTag} label="Active coupons" value={activeCoupons} />
-        <StatTile icon={HiOutlineSpeakerphone} label="Announcement bar" value={theme.announcementEnabled ? "On" : "Off"} />
+        <StatTile icon={HiOutlineSpeakerphone} label="Home banner" value={theme.announcementEnabled ? "On" : "Off"} />
         <Link to="/admin/coupons" className="adm-card flex items-center justify-center gap-2 p-4 text-sm font-semibold text-primary hover:bg-blush">
           <HiOutlineTag size={18} /> Manage coupons
         </Link>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Announcement bar">
+        <Card title="Home announcement banner">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-sm text-ink2">Show on top of the store</span>
@@ -61,6 +61,59 @@ const Marketing = () => {
             >
               {theme.announcementText || "Your announcement shows here"}
             </div>
+          </div>
+        </Card>
+
+        <Card title="Scrolling marquee bar">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-ink2">Show on top of every page</span>
+              <Toggle
+                checked={theme.marqueeEnabled !== false}
+                onChange={(v) => { updateTheme("marqueeEnabled", v); saved(); }}
+                label="Show scrolling marquee bar"
+              />
+            </div>
+            <Field label="Messages" hint="One message per line. They scroll in this order.">
+              <textarea rows={5} className="yuna-input" value={theme.marqueeText || ""} onChange={set("marqueeText")} placeholder={"Flat ETB 150 delivery\n7-day easy exchange"} />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Background">
+                <input type="color" className="h-10 w-full cursor-pointer rounded-xl border border-border bg-white p-1" value={theme.marqueeBg || "#3B2430"} onChange={set("marqueeBg")} />
+              </Field>
+              <Field label="Text color">
+                <input type="color" className="h-10 w-full cursor-pointer rounded-xl border border-border bg-white p-1" value={theme.marqueeColor || "#FFFFFF"} onChange={set("marqueeColor")} />
+              </Field>
+            </div>
+            <div
+              className="truncate rounded-xl px-4 py-2 text-center text-xs font-medium"
+              style={{ background: theme.marqueeBg || "#3B2430", color: theme.marqueeColor || "#fff", opacity: theme.marqueeEnabled !== false ? 1 : 0.45 }}
+            >
+              {(theme.marqueeText || "Your messages scroll here").split("\n").filter(Boolean).join("  ✿  ")}
+            </div>
+          </div>
+        </Card>
+
+        <Card title="Product photo marquee">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-ink2">Show on the home page</span>
+              <Toggle
+                checked={theme.productMarqueeEnabled !== false}
+                onChange={(v) => { updateTheme("productMarqueeEnabled", v); saved(); }}
+                label="Show product photo marquee"
+              />
+            </div>
+            <Field label="Title">
+              <input className="yuna-input" value={theme.productMarqueeTitle || ""} onChange={set("productMarqueeTitle")} placeholder="Just In" />
+            </Field>
+            <Field label="Sub-title">
+              <input className="yuna-input" value={theme.productMarqueeSubtitle || ""} onChange={set("productMarqueeSubtitle")} placeholder="Fresh picks from the shop" />
+            </Field>
+            <p className="text-[11px] text-stone">
+              It scrolls the photos of your products automatically. Add or hide products in{" "}
+              <Link to="/admin/products" className="font-semibold text-primary">Products</Link>.
+            </p>
           </div>
         </Card>
 
