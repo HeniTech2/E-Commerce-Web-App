@@ -266,7 +266,8 @@ const Checkout = () => {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
-      <h1 className="mb-8 font-display text-3xl font-medium text-ink md:text-4xl">Checkout</h1>
+      <h1 className="mb-2 font-display text-3xl font-medium text-ink md:text-4xl">Checkout</h1>
+      <p className="mb-8 text-sm text-stone">Just a few steps to complete your order.</p>
 
       {/* Steps */}
       <div className="mb-10 flex items-center justify-center md:justify-start">
@@ -580,8 +581,11 @@ const Checkout = () => {
         </div>
 
         {/* Summary */}
-        <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
-          <h2 className="mb-4 font-display text-xl font-semibold text-ink">Order Summary</h2>
+        <div className="h-fit overflow-hidden rounded-2xl border border-border bg-white shadow-card lg:sticky lg:top-24">
+          <div className="border-b border-border bg-blush-gradient px-6 py-4">
+            <h2 className="font-display text-xl font-semibold text-ink">Order Summary</h2>
+          </div>
+          <div className="p-6">
           <div className="mb-4 space-y-3 border-b border-border pb-4">
             {cartItems.map(({ id, size, qty, product }) => {
               const img = Array.isArray(product.image) ? product.image[0] : product.image;
@@ -592,10 +596,10 @@ const Checkout = () => {
                       src={cldImage(img, { w: 100, h: 125, crop: "fill" })}
                       alt=""
                       loading="lazy"
-                      className="h-14 w-12 shrink-0 rounded-lg bg-blush object-cover"
+                      className="h-14 w-12 shrink-0 rounded-lg bg-gradient-to-b from-blush to-blush2 object-cover"
                     />
                   ) : (
-                    <div className="h-14 w-12 shrink-0 rounded-lg bg-blush" />
+                    <div className="h-14 w-12 shrink-0 rounded-lg bg-gradient-to-b from-blush to-blush2" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 font-medium text-ink">{product.name}</p>
@@ -630,6 +634,7 @@ const Checkout = () => {
               <span>Total</span>
               <span className="text-primary">{currency} {total.toLocaleString()}</span>
             </div>
+          </div>
           </div>
         </div>
       </div>

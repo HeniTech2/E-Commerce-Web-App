@@ -7,6 +7,7 @@ import {
   HiOutlineShoppingBag,
   HiArrowRight,
   HiChevronRight,
+  HiOutlineLockClosed,
 } from "react-icons/hi";
 import { cldImage } from "../lib/cloudinary";
 import CouponBox from "../components/CouponBox";
@@ -73,7 +74,7 @@ const Cart = () => {
             return (
               <div
                 key={`${id}-${size}`}
-                className="flex gap-4 rounded-2xl border border-border bg-white p-3 shadow-card md:gap-5 md:p-4"
+                className="flex gap-4 rounded-2xl border border-border bg-white p-3 shadow-card transition-shadow hover:shadow-cardHover md:gap-5 md:p-4"
               >
                 <Link to={`/product/${pid}`} className="shrink-0">
                   {image ? (
@@ -81,10 +82,10 @@ const Cart = () => {
                       src={cldImage(image, { w: 220, h: 275, crop: "fill" })}
                       alt={p.name}
                       loading="lazy"
-                      className="h-28 w-24 rounded-xl bg-blush object-cover md:h-32 md:w-28"
+                      className="h-28 w-24 rounded-xl bg-gradient-to-b from-blush to-blush2 object-cover md:h-32 md:w-28"
                     />
                   ) : (
-                    <div className="h-28 w-24 rounded-xl bg-blush md:h-32 md:w-28" />
+                    <div className="h-28 w-24 rounded-xl bg-gradient-to-b from-blush to-blush2 md:h-32 md:w-28" />
                   )}
                 </Link>
 
@@ -132,7 +133,7 @@ const Cart = () => {
                         +
                       </button>
                     </div>
-                    <span className="font-semibold text-ink">
+                    <span className="font-semibold text-primary">
                       {currency} {(p.price * qty).toLocaleString()}
                     </span>
                   </div>
@@ -143,8 +144,11 @@ const Cart = () => {
         </div>
 
         {/* Summary */}
-        <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
-          <h2 className="mb-5 font-display text-xl font-semibold text-ink">Order Summary</h2>
+        <div className="h-fit overflow-hidden rounded-2xl border border-border bg-white shadow-card lg:sticky lg:top-24">
+          <div className="border-b border-border bg-blush-gradient px-6 py-4">
+            <h2 className="font-display text-xl font-semibold text-ink">Order Summary</h2>
+          </div>
+          <div className="p-6">
           <CouponBox />
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
@@ -182,6 +186,10 @@ const Cart = () => {
           <Link to="/shop" className="btn-outline-rose mt-3 w-full !py-3.5 text-sm">
             Continue Shopping
           </Link>
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-stone">
+            <HiOutlineLockClosed size={13} className="text-primary" /> Secure checkout · Easy returns
+          </p>
+          </div>
         </div>
       </div>
     </div>
