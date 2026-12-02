@@ -30,6 +30,8 @@ model Product {
   sizes       String[]
   bestseller  Boolean  @default(false)
   stock       Int      @default(99)
+  rating      Float    @default(0)
+  reviews     Int      @default(0)
   date        BigInt
 }
 
@@ -104,4 +106,52 @@ model PageSection {
   order      Int      @default(0)
   isVisible  Boolean  @default(true)
   createdAt  DateTime @default(now())
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  image       String?
+  order       Int      @default(0)
+  isVisible   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model Coupon {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  type      String    @default("percent") // "percent" | "fixed"
+  value     Float
+  minOrder  Float     @default(0)
+  maxUses   Int?
+  uses      Int       @default(0)
+  expiresAt DateTime?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  productId String
+  userId    String
+  userName  String
+  rating    Int
+  comment   String
+  status    String   @default("pending") // "pending" | "approved" | "rejected"
+  reply     String?
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  subject   String?
+  body      String
+  status    String   @default("unread") // "unread" | "read" | "replied"
+  createdAt DateTime @default(now())
 }
