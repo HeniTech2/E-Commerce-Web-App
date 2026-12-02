@@ -124,7 +124,7 @@ const changePassword = async (req, res) => {
 const listUsers = async (req, res) => {
   try {
     const users = await prisma.user.findMany({
-      select: { id: true, name: true, email: true, createdAt: true, _count: { select: { orders: true } } },
+      select: { id: true, name: true, email: true, createdAt: true, wishlist: true, _count: { select: { orders: true } } },
       orderBy: { createdAt: "desc" },
     });
     res.json({ success: true, users });
@@ -139,7 +139,16 @@ const contactUs = async (req, res) => {
     const { name, email, message } = req.body;
     if (!name || !email || !message) return res.json({ success: false, message: "All fields are required" });
     if (!validator.isEmail(email)) return res.json({ success: false, message: "Please enter a valid email" });
-    await sendContactEmail(name, email, message);
+
+    // Always save to the admin Messages inbox first, so nothing is lost if email fails.
+    await prisma.message.create({
+      data: { name, email, subject: req.body.subject || null, body: message },
+    });
+    try {
+      await sendContactEmail(name, email, message);
+    } catch (mailError) {
+      console.log("Contact email failed (message is saved in admin inbox):", mailError.message);
+    }
     res.json({ success: true, message: "Message sent! We'll get back to you soon." });
   } catch (error) {
     console.log(error);

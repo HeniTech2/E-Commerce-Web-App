@@ -13,6 +13,10 @@ import wishlistRouter from "./routes/wishlistRoute.js";
 import contentRouter from "./routes/contentRoute.js";
 import customizerRouter from "./routes/customizerRoute.js";
 import chatRouter from "./routes/chatRoute.js";
+import categoryRouter from "./routes/categoryRoute.js";
+import couponRouter from "./routes/couponRoute.js";
+import reviewRouter from "./routes/reviewRoute.js";
+import messageRouter from "./routes/messageRoute.js";
 
 
 const app = express();
@@ -84,6 +88,7 @@ const allowedOrigins = [
   "http://localhost:3000",
 
   // Netlify frontend
+  "https://yuna.netlify.app",
   "https://marqato.netlify.app",
 
   // Vercel frontend
@@ -196,13 +201,19 @@ app.use(
 );
 
 
+app.use("/api/category", limiter, categoryRouter);
+app.use("/api/coupon", limiter, couponRouter);
+app.use("/api/review", limiter, reviewRouter);
+app.use("/api/message", adminLimiter, messageRouter);
+
+
 
 // ── Test API ──────────────────────────────────────────────────────
 
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "Marqato API running",
+    message: "Yuna API running",
   });
 });
 
@@ -231,7 +242,7 @@ app.listen(
   async () => {
 
     console.log(
-      `🚀 Marqato server running on port ${PORT}`
+      `🚀 Yuna server running on port ${PORT}`
     );
 
 
