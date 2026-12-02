@@ -17,10 +17,12 @@ export const currency = "ETB";
 
 export const categories = [
   { id: "habesha", label: "Habesha Wear", seal: "Heritage" },
-  { id: "coffee", label: "Coffee & Ceremony", seal: "Original" },
-  { id: "jewelry", label: "Jewelry", seal: "Handmade" },
-  { id: "home", label: "Home & Decor", seal: "Curated" },
-  { id: "leather", label: "Leather Goods", seal: "Crafted" },
+  { id: "women", label: "Women's Fashion", seal: "New" },
+  { id: "men", label: "Men's Fashion", seal: "New" },
+  { id: "kids", label: "Kids' Wear", seal: "Cute" },
+  { id: "shoes", label: "Shoes", seal: "Comfort" },
+  { id: "leather", label: "Bags & Leather", seal: "Crafted" },
+  { id: "jewelry", label: "Jewelry & Accessories", seal: "Handmade" },
 ];
 
 export const stockStatus = (stock) => {

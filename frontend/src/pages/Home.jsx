@@ -15,11 +15,12 @@ import { cldImage, cldSrcSet, cldBgUrl } from "../lib/cloudinary";
 
 const categoryIcons = {
   habesha: "👗",
-  coffee: "☕",
-  jewelry: "💎",
-  home: "🏠",
-  leather: "👜",
   women: "👗",
+  men: "👔",
+  kids: "🧒",
+  shoes: "👟",
+  jewelry: "💎",
+  leather: "👜",
   beauty: "💄",
   fashion: "🌸",
   accessories: "👜",
@@ -174,7 +175,7 @@ const Home = () => {
       <section style={sectionStyle("categorySectionBg", "categorySectionColor", t)}>
         <div className="mx-auto max-w-7xl px-5 py-10 md:px-8 md:py-12">
           <SectionHeader title={t.categoryTitle || "Shop by Category"} />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 md:gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4">
             {categoryCards.map((c) => (
               <Link
                 key={c.id}

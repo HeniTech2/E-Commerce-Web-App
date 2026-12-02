@@ -5,10 +5,12 @@ import prisma from "./prismaClient.js";
 
 const categories = [
   { name: "Habesha Wear", slug: "habesha", description: "Traditional and modern Habesha fashion.", order: 1 },
-  { name: "Coffee & Ceremony", slug: "coffee", description: "Jebena sets, cups and everything for the ceremony.", order: 2 },
-  { name: "Jewelry", slug: "jewelry", description: "Handmade crosses, necklaces and rings.", order: 3 },
-  { name: "Home & Decor", slug: "home", description: "Baskets, textiles and warm home pieces.", order: 4 },
-  { name: "Leather Goods", slug: "leather", description: "Bags, belts and boots in full-grain leather.", order: 5 },
+  { name: "Women's Fashion", slug: "women", description: "Dresses, tops, skirts and everyday outfits.", order: 2 },
+  { name: "Men's Fashion", slug: "men", description: "Shirts, trousers, suits and casual wear.", order: 3 },
+  { name: "Kids' Wear", slug: "kids", description: "Comfortable clothes for boys and girls.", order: 4 },
+  { name: "Shoes", slug: "shoes", description: "Sneakers, sandals, boots and heels.", order: 5 },
+  { name: "Bags & Leather", slug: "leather", description: "Bags, belts and boots in full-grain leather.", order: 6 },
+  { name: "Jewelry & Accessories", slug: "jewelry", description: "Necklaces, rings, scarves and watches.", order: 7 },
 ];
 
 const coupons = [
