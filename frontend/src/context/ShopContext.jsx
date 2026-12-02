@@ -8,6 +8,7 @@ import {
   placeOrderCOD,
   getWishlist,
   toggleWishlistAPI,
+  validateCoupon,
 } from "../api";
 
 export const ShopContext = createContext(null);
@@ -75,6 +76,7 @@ export const ShopProvider = ({ children }) => {
   const [cart, setCart] = useState({});
   const [orders, setOrders] = useState([]);
   const [wishlist, setWishlist] = useState([]); // array of product ids
+  const [coupon, setCoupon] = useState(null); // { code, type, value }
 
   const userId = token ? parseToken(token) : null;
 
@@ -142,7 +144,10 @@ export const ShopProvider = ({ children }) => {
   };
 
   const removeFromCart = (itemId, size = "default") => updateQty(itemId, size, 0);
-  const clearCart = () => setCart({});
+  const clearCart = () => {
+    setCart({});
+    setCoupon(null);
+  };
 
   const cartCount = Object.values(cart).reduce(
     (sum, sizes) => sum + Object.values(sizes).reduce((a, b) => a + b, 0),
@@ -161,6 +166,22 @@ export const ShopProvider = ({ children }) => {
       return { id, size, qty, product: p };
     })
   ).filter((item) => item.product);
+
+  // ── Coupon ────────────────────────────────────────────────────
+  const discount = coupon
+    ? Math.min(
+        coupon.type === "percent" ? Math.round(cartTotal * coupon.value) / 100 : coupon.value,
+        cartTotal
+      )
+    : 0;
+
+  const applyCoupon = async (code) => {
+    const data = await validateCoupon(code, cartTotal);
+    if (data.success) setCoupon(data.coupon);
+    return data;
+  };
+
+  const removeCoupon = () => setCoupon(null);
 
   // ── Orders ────────────────────────────────────────────────────
   const loadOrders = useCallback(async () => {
@@ -192,7 +213,7 @@ export const ShopProvider = ({ children }) => {
       city: orderData.customer?.city || "Addis Ababa",
     };
 
-    const amount = cartTotal + 150;
+    const amount = cartTotal - discount + 150;
 
     if (userId) {
       const data = await placeOrderCOD(userId, items, amount, address);
@@ -212,7 +233,7 @@ export const ShopProvider = ({ children }) => {
           price: product.price,
           image: product.image?.[0] || "",
         })),
-        amount: cartTotal + 150,
+        amount: cartTotal - discount + 150,
         ...orderData,
       };
       setOrders((prev) => [order, ...prev]);
@@ -265,6 +286,7 @@ export const ShopProvider = ({ children }) => {
     setCart({});
     setOrders([]);
     setWishlist([]);
+    setCoupon(null);
   };
 
   return (
@@ -284,6 +306,10 @@ export const ShopProvider = ({ children }) => {
         clearCart,
         cartCount,
         cartTotal,
+        coupon,
+        discount,
+        applyCoupon,
+        removeCoupon,
         // orders
         orders,
         placeOrder,

@@ -163,3 +163,54 @@ export const saveAdminSetting = async (key, value) => {
     }),
   });
 };
+
+
+// ── Admin: users / customers ─────────────────────────────────────────────────
+export const getAllUsers = () => api("/api/user/list");
+
+// ── Categories ───────────────────────────────────────────────────────────────
+const authHeader = () => ({ token: localStorage.getItem("marqato_token") });
+
+export const fetchCategories = () => api("/api/category/list");
+export const fetchAllCategories = () => api("/api/category/all");
+export const saveCategory = (formData, isEdit) =>
+  fetch(`${BASE_URL}/api/category/${isEdit ? "update" : "add"}`, {
+    method: "POST",
+    headers: authHeader(),
+    body: formData,
+  }).then((r) => r.json());
+export const removeCategory = (id) =>
+  api("/api/category/remove", { method: "POST", body: JSON.stringify({ id }) });
+
+// ── Coupons ──────────────────────────────────────────────────────────────────
+export const getCoupons = () => api("/api/coupon/list");
+export const addCoupon = (coupon) =>
+  api("/api/coupon/add", { method: "POST", body: JSON.stringify(coupon) });
+export const updateCoupon = (coupon) =>
+  api("/api/coupon/update", { method: "POST", body: JSON.stringify(coupon) });
+export const removeCoupon = (id) =>
+  api("/api/coupon/remove", { method: "POST", body: JSON.stringify({ id }) });
+export const validateCoupon = (code, subtotal) =>
+  api("/api/coupon/validate", { method: "POST", body: JSON.stringify({ code, subtotal }) });
+export const redeemCoupon = (code) =>
+  api("/api/coupon/redeem", { method: "POST", body: JSON.stringify({ code }) });
+
+// ── Reviews ──────────────────────────────────────────────────────────────────
+export const addReview = (productId, rating, comment) =>
+  api("/api/review/add", { method: "POST", body: JSON.stringify({ productId, rating, comment }) });
+export const getProductReviews = (productId) =>
+  api("/api/review/product", { method: "POST", body: JSON.stringify({ productId }) });
+export const getAllReviews = () => api("/api/review/all");
+export const setReviewStatus = (id, status) =>
+  api("/api/review/status", { method: "POST", body: JSON.stringify({ id, status }) });
+export const replyToReview = (id, reply) =>
+  api("/api/review/reply", { method: "POST", body: JSON.stringify({ id, reply }) });
+export const removeReview = (id) =>
+  api("/api/review/remove", { method: "POST", body: JSON.stringify({ id }) });
+
+// ── Messages (contact form inbox) ────────────────────────────────────────────
+export const getMessages = () => api("/api/message/list");
+export const setMessageStatus = (id, status) =>
+  api("/api/message/status", { method: "POST", body: JSON.stringify({ id, status }) });
+export const removeMessage = (id) =>
+  api("/api/message/remove", { method: "POST", body: JSON.stringify({ id }) });
