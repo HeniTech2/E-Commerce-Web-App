@@ -1,74 +1,30 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import {
   HiOutlineLocationMarker,
   HiOutlinePhone,
   HiOutlineMail,
-  HiOutlineClock,
   HiCheck,
-  HiChevronDown,
   HiArrowRight,
 } from "react-icons/hi";
 import { api } from "../api";
-import { currency } from "../context/ShopContext";
+import { YunaFlower } from "../components/YunaLogo";
 
-// Answers only describe what the shop actually does today.
-const FAQS = [
-  {
-    q: "How can I track my order?",
-    a: (
-      <>
-        Sign in and open{" "}
-        <Link to="/orders" className="font-medium text-primary underline">
-          My Orders
-        </Link>
-        . Each order shows a live progress tracker from Order Placed to Delivered.
-      </>
-    ),
-  },
-  {
-    q: "Which payment methods do you accept?",
-    a: "You can pay online with Chapa (cards, telebirr, CBE and more), send a CBE bank transfer and upload your receipt, or pay cash on delivery.",
-  },
-  {
-    q: "How much is delivery?",
-    a: `Delivery is a flat ${currency} 150 per order, usually within 2–5 days in Addis Ababa.`,
-  },
-  {
-    q: "How can I change or cancel my order?",
-    a: "Send us a message using the form above with your order ID and what you'd like to change. The sooner you write, the easier it is for us to help.",
-  },
-];
-
-const FaqItem = ({ item, open, onToggle }) => (
-  <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
-    >
-      <span className="font-display text-base font-semibold text-ink">{item.q}</span>
-      <HiChevronDown
-        size={18}
-        className={`shrink-0 text-primary transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-      />
-    </button>
-    {open && <div className="px-5 pb-5 text-sm leading-relaxed text-stone">{item.a}</div>}
-  </div>
-);
+// Edit these three lines with your real contact details.
+const CONTACT = {
+  email: "hello@marqato.et",
+  phone: "+251 9XX XXX XXX",
+  location: "Merkato, Addis Ababa, Ethiopia",
+};
 
 const Contact = () => {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [errorMsg, setErrorMsg] = useState("");
-  const [openFaq, setOpenFaq] = useState(0);
 
   const details = [
-    { icon: HiOutlineMail, label: "Email", value: "hello@marqato.et" },
-    { icon: HiOutlinePhone, label: "Phone", value: "+251 9XX XXX XXX" },
-    { icon: HiOutlineLocationMarker, label: "Location", value: "Merkato, Addis Ababa, Ethiopia" },
-    { icon: HiOutlineClock, label: "Hours", value: "Mon – Sat, 9:00 – 18:00" },
+    { icon: HiOutlineMail, label: "Email", value: CONTACT.email },
+    { icon: HiOutlinePhone, label: "Phone", value: CONTACT.phone },
+    { icon: HiOutlineLocationMarker, label: "Location", value: CONTACT.location },
   ];
 
   const handleSubmit = async (e) => {
@@ -95,30 +51,33 @@ const Contact = () => {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 md:px-8 md:py-14">
-      {/* Hero + form */}
-      <div className="grid gap-10 md:grid-cols-2 md:gap-14">
-        <div>
-          <span className="chip uppercase tracking-wide">Get in touch</span>
-          <h1 className="mb-3 mt-4 font-display text-4xl font-medium text-ink md:text-5xl">Contact Us</h1>
-          <p className="mb-8 text-stone">
-            We'd love to hear from you! Questions about an order or a product? Send us a message.
-          </p>
+      <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+        {/* Left: details */}
+        <div className="relative overflow-hidden rounded-3xl bg-blush-gradient p-6 md:p-10">
+          <div className="pointer-events-none absolute -bottom-10 -right-10 opacity-30">
+            <YunaFlower size={220} color="#F4B6CB" center="#FFF1F5" />
+          </div>
+          <div className="relative">
+            <h1 className="font-display text-4xl font-medium text-ink md:text-5xl">Contact Us</h1>
+            <p className="mb-8 mt-3 text-stone">We'd love to hear from you!</p>
 
-          <div className="space-y-4">
-            {details.map(({ icon: Icon, label, value }) => (
-              <div key={label} className="flex items-center gap-4 rounded-2xl border border-border bg-white p-4 shadow-card">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primaryLight">
-                  <Icon className="text-primary" size={20} />
+            <div className="space-y-4">
+              {details.map(({ icon: Icon, label, value }) => (
+                <div key={label} className="flex items-center gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white shadow-card">
+                    <Icon className="text-primary" size={20} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-ink">{label}</p>
+                    <p className="text-sm text-stone">{value}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-stone">{label}</p>
-                  <p className="text-sm font-medium text-ink">{value}</p>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 
+        {/* Right: form */}
         <form
           className="h-fit space-y-4 rounded-3xl border border-border bg-white p-6 shadow-card md:p-8"
           onSubmit={handleSubmit}
@@ -172,26 +131,6 @@ const Contact = () => {
           </button>
         </form>
       </div>
-
-      {/* FAQ */}
-      <section className="mx-auto mt-16 max-w-3xl md:mt-24">
-        <div className="mb-8 text-center">
-          <h2 className="font-display text-3xl font-medium text-ink md:text-4xl">
-            Frequently Asked Questions
-          </h2>
-          <p className="mt-2 text-sm text-stone">Find answers to common questions.</p>
-        </div>
-        <div className="space-y-3">
-          {FAQS.map((item, i) => (
-            <FaqItem
-              key={item.q}
-              item={item}
-              open={openFaq === i}
-              onToggle={() => setOpenFaq(openFaq === i ? -1 : i)}
-            />
-          ))}
-        </div>
-      </section>
     </div>
   );
 };
