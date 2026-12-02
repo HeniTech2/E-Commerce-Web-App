@@ -48,6 +48,7 @@ const ProductView = ({ id }) => {
     token,
     toggleWishlist,
     isWishlisted,
+    categories,
   } = useContext(ShopContext);
 
   const product = products.find((p) => (p.id || p._id) === id);
@@ -128,6 +129,8 @@ const ProductView = ({ id }) => {
   const outOfStock = stockCount <= 0;
   const hasVideo = !!product.video;
   const wishlisted = isWishlisted(pid);
+  const categoryLabel =
+    categories?.find((c) => c.id === product.category)?.label || product.category;
   const related = products
     .filter((p) => p.category === product.category && (p.id || p._id) !== pid)
     .slice(0, 4);
@@ -194,8 +197,8 @@ const ProductView = ({ id }) => {
         <HiChevronRight size={12} />
         <Link to="/shop" className="hover:text-primary">Shop</Link>
         <HiChevronRight size={12} />
-        <Link to={`/shop?cat=${product.category}`} className="capitalize hover:text-primary">
-          {product.category}
+        <Link to={`/shop?cat=${product.category}`} className="hover:text-primary">
+          {categoryLabel}
         </Link>
         <HiChevronRight size={12} />
         <span className="text-ink2">{product.name}</span>
@@ -229,7 +232,7 @@ const ProductView = ({ id }) => {
           )}
 
           {/* Main image */}
-          <div className="group relative -mx-5 min-w-0 flex-1 overflow-hidden bg-blush md:mx-0 md:rounded-3xl md:border md:border-border md:shadow-card">
+          <div className="group relative -mx-5 min-w-0 flex-1 overflow-hidden bg-gradient-to-b from-blush to-blush2 md:mx-0 md:rounded-3xl md:border md:border-border md:shadow-card">
             {n > 0 ? (
               <div
                 ref={scrollerRef}
@@ -442,13 +445,13 @@ const ProductView = ({ id }) => {
             </div>
           </div>
 
-          {/* Add to cart + wishlist */}
-          <div ref={addRef} className="mt-6 space-y-3">
+          {/* Add to cart + wishlist heart */}
+          <div ref={addRef} className="mt-6 flex items-center gap-3">
             <button
               type="button"
               onClick={handleAdd}
               disabled={outOfStock}
-              className={`flex h-13 w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-semibold transition-all ${
+              className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all ${
                 outOfStock
                   ? "cursor-not-allowed bg-surface text-stoneLight"
                   : added
@@ -472,15 +475,20 @@ const ProductView = ({ id }) => {
             <button
               type="button"
               onClick={handleWishlist}
-              className="btn-outline-rose w-full !py-3.5 text-sm"
+              aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+              aria-pressed={wishlisted}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border shadow-card transition-colors ${
+                wishlisted
+                  ? "border-primary bg-primaryLight text-primary"
+                  : "border-border bg-white text-primary hover:border-primary"
+              }`}
             >
-              {wishlisted ? <HiHeart size={18} /> : <HiOutlineHeart size={18} />}
-              {wishlisted ? "Saved to Wishlist" : "Add to Wishlist"}
+              {wishlisted ? <HiHeart size={20} /> : <HiOutlineHeart size={20} />}
             </button>
           </div>
 
           {/* Feature row */}
-          <div className="mt-7 grid grid-cols-3 gap-3 border-t border-border pt-6 text-center">
+          <div className="mt-7 grid grid-cols-3 gap-3 rounded-2xl border border-border bg-white/80 px-3 py-4 text-center shadow-card">
             {[
               { icon: HiOutlineTruck, title: "Free Shipping", text: "On orders over 500 ETB" },
               { icon: HiOutlineRefresh, title: "Easy Returns", text: "Hassle-free returns" },
@@ -564,9 +572,17 @@ const ProductView = ({ id }) => {
       {/* Related products */}
       {related.length > 0 && (
         <div className="mt-16">
-          <h2 className="mb-6 font-display text-2xl font-semibold text-ink md:text-3xl">
-            You May Also Like
-          </h2>
+          <div className="mb-6 flex items-end justify-between">
+            <h2 className="font-display text-2xl font-semibold text-ink md:text-[28px]">
+              You May Also Like
+            </h2>
+            <Link
+              to={`/shop?cat=${product.category}`}
+              className="flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              View All <HiChevronRight size={14} />
+            </Link>
+          </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4 md:gap-x-6">
             {related.map((p) => (
               <ProductCard key={p.id || p._id} product={p} />
