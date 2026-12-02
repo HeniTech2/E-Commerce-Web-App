@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   HiOutlineTruck,
@@ -13,6 +13,7 @@ import {
   HiChevronRight,
   HiX,
   HiStar,
+  HiArrowRight,
 } from "react-icons/hi";
 import { HiPlayCircle, HiMagnifyingGlassPlus } from "react-icons/hi2";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
@@ -164,18 +165,23 @@ const ProductView = ({ id }) => {
       setTimeout(() => setSizeError(false), 2000);
       toast.error("Please select a size first");
       sizesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+      return false;
     }
     const size = selectedSize || "default";
     const current = cart?.[pid]?.[size] || 0;
     if (current + qty > stockCount) {
       toast.error(`Only ${stockCount} in stock`);
-      return;
+      return false;
     }
     updateQty(pid, size, current + qty);
     setAdded(true);
     toast.success(`${qty > 1 ? qty + " × " : ""}${product.name} added to cart`);
     setTimeout(() => setAdded(false), 1800);
+    return true;
+  };
+
+  const handleBuyNow = () => {
+    if (handleAdd()) navigate("/checkout");
   };
 
   const handleWishlist = () => {
@@ -445,13 +451,13 @@ const ProductView = ({ id }) => {
             </div>
           </div>
 
-          {/* Add to cart + wishlist heart */}
-          <div ref={addRef} className="mt-6 flex items-center gap-3">
+          {/* Add to cart, wishlist, buy now */}
+          <div ref={addRef} className="mt-6 space-y-3">
             <button
               type="button"
               onClick={handleAdd}
               disabled={outOfStock}
-              className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all ${
+              className={`flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all ${
                 outOfStock
                   ? "cursor-not-allowed bg-surface text-stoneLight"
                   : added
@@ -475,16 +481,26 @@ const ProductView = ({ id }) => {
             <button
               type="button"
               onClick={handleWishlist}
-              aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
               aria-pressed={wishlisted}
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border shadow-card transition-colors ${
+              className={`flex h-12 w-full items-center justify-center gap-2 rounded-full border text-sm font-semibold transition-colors ${
                 wishlisted
                   ? "border-primary bg-primaryLight text-primary"
-                  : "border-border bg-white text-primary hover:border-primary"
+                  : "border-primary bg-white text-primary hover:bg-primaryLight"
               }`}
             >
-              {wishlisted ? <HiHeart size={20} /> : <HiOutlineHeart size={20} />}
+              {wishlisted ? <HiHeart size={18} /> : <HiOutlineHeart size={18} />}
+              {wishlisted ? "In Wishlist" : "Add to Wishlist"}
             </button>
+
+            {!outOfStock && (
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-border bg-white text-sm font-semibold text-ink transition-colors hover:border-primary hover:text-primary"
+              >
+                Buy Now <HiArrowRight size={16} />
+              </button>
+            )}
           </div>
 
           {/* Feature row */}
@@ -690,6 +706,7 @@ const ProductView = ({ id }) => {
 // `key` resets the gallery, size and quantity when you open another product
 const Product = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   return <ProductView key={id} id={id} />;
 };
 

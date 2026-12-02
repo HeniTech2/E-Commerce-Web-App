@@ -12,6 +12,7 @@ import {
   HiOutlineLocationMarker,
   HiOutlineCreditCard,
   HiOutlineStar,
+  HiOutlineSupport,
   HiArrowRight,
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
@@ -183,8 +184,11 @@ const Profile = () => {
               <HiOutlineStar size={18} /> Reviews
             </button>
             <button className={navBtn(tab === "settings")} onClick={() => setTab("settings")}>
-              <HiOutlineCog size={18} /> Settings
+              <HiOutlineCog size={18} /> Account Settings
             </button>
+            <Link to="/contact" className={navBtn(false)}>
+              <HiOutlineSupport size={18} /> Help &amp; Support
+            </Link>
             <button
               onClick={handleLogout}
               className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-red-50"
