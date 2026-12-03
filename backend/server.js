@@ -21,6 +21,19 @@ import blogRouter from "./routes/blogRoute.js";
 import notificationRouter from "./routes/notificationRoute.js"; // NEW
 
 
+// ── Required settings ─────────────────────────────────────────────
+
+for (const name of ["JWT_SECRET", "DATABASE_URL"]) {
+  if (!process.env[name]) {
+    console.error(`❌ Missing required environment variable: ${name}`);
+    process.exit(1);
+  }
+}
+
+// Customer login tokens expire after 7 days unless you set JWT_EXPIRES_IN
+process.env.JWT_EXPIRES_IN ||= "7d";
+
+
 const app = express();
 
 app.set("trust proxy", 1);
@@ -125,12 +138,12 @@ app.use(
 
 // ── Body Parser ───────────────────────────────────────────────────
 
-app.use(express.json({ limit: "50mb" }));
+app.use(express.json({ limit: "1mb" }));
 
 app.use(
   express.urlencoded({
     extended: true,
-    limit: "50mb",
+    limit: "1mb",
   })
 );
 
@@ -147,16 +160,27 @@ app.use(
 
 // ── Routes ────────────────────────────────────────────────────────
 
+// Strict limit only on login / register / admin login / contact form
+app.use(
+  [
+    "/api/user/login",
+    "/api/user/register",
+    "/api/user/admin",
+    "/api/user/contact",
+  ],
+  authLimiter
+);
+
 app.use(
   "/api/user",
-  authLimiter,
+  limiter,
   userRouter
 );
 
 
 app.use(
   "/api/product",
-  adminLimiter,
+  limiter,
   productRouter
 );
 
@@ -218,6 +242,17 @@ app.get("/", (req, res) => {
   res.json({
     success: true,
     message: "Yuna API running",
+  });
+});
+
+
+
+// ── Not found (API) ───────────────────────────────────────────────
+
+app.use("/api", (req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Not found",
   });
 });
 
