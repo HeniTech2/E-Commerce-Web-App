@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { HiArrowRight } from "react-icons/hi";
+import { FaInstagram, FaFacebookF, FaTiktok, FaTelegramPlane, FaYoutube } from "react-icons/fa"; // NEW
 import { api } from "../api";
 import { cldImage } from "../lib/cloudinary";
 import { YunaFlower } from "./YunaLogo";
@@ -16,7 +17,7 @@ const DEFAULT_SECTIONS = [
       { id: "home", label: "Home", href: "/" },
       { id: "shop", label: "Shop", href: "/shop" },
       { id: "about", label: "About", href: "/about" },
-      { id: "blog", label: "Blog", href: "/blog" }, // NEW
+      { id: "blog", label: "Blog", href: "/blog" },
       { id: "contact", label: "Contact", href: "/contact" },
     ],
   },
@@ -36,6 +37,16 @@ const DEFAULT_BRAND = { logoUrl: "", brandName: "Yuna", logoText: "" };
 
 // Payment methods the shop really supports (see Checkout).
 const PAYMENTS = ["Chapa", "telebirr", "CBE", "Cash on Delivery"];
+
+// NEW: social links come from frontend/.env. An icon only shows when its link is set,
+// so the footer never points to a fake page.
+const SOCIALS = [
+  { id: "instagram", label: "Instagram", Icon: FaInstagram, url: import.meta.env.VITE_SOCIAL_INSTAGRAM },
+  { id: "facebook", label: "Facebook", Icon: FaFacebookF, url: import.meta.env.VITE_SOCIAL_FACEBOOK },
+  { id: "tiktok", label: "TikTok", Icon: FaTiktok, url: import.meta.env.VITE_SOCIAL_TIKTOK },
+  { id: "telegram", label: "Telegram", Icon: FaTelegramPlane, url: import.meta.env.VITE_SOCIAL_TELEGRAM },
+  { id: "youtube", label: "YouTube", Icon: FaYoutube, url: import.meta.env.VITE_SOCIAL_YOUTUBE },
+].filter((s) => s.url);
 
 const Footer = () => {
   const [sections, setSections] = useState(DEFAULT_SECTIONS);
@@ -108,6 +119,26 @@ const Footer = () => {
             <span className="font-display text-2xl font-semibold">{name}</span>
           </div>
           <p className="max-w-xs text-sm leading-relaxed text-white/60">Style. Beauty. You.</p>
+
+          {/* NEW: Social icons */}
+          {SOCIALS.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              {SOCIALS.map(({ id, label, Icon, url }) => (
+                <a
+                  key={id}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  title={label}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 transition-colors hover:border-accent hover:bg-primary hover:text-white"
+                >
+                  <Icon size={15} />
+                </a>
+              ))}
+            </div>
+          )}
+
           <p className="mt-4 text-xs text-white/40">Addis Ababa · Mon–Sat, 9:00–18:00</p>
         </div>
 

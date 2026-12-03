@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { HiCheck, HiOutlineSearch, HiArrowRight } from "react-icons/hi";
+import { HiCheck, HiOutlineSearch, HiArrowRight, HiOutlineLocationMarker, HiOutlineExternalLink } from "react-icons/hi"; // NEW: location icons
 import { ShopContext, currency } from "../context/ShopContext";
 import { getOrderById } from "../api";
 
@@ -15,6 +15,52 @@ const STEPS = [
 
 const fmt = (ms) =>
   new Date(Number(ms)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+// NEW: delivery map. It needs no API key: the address is shown on an embedded map.
+// Street names are not always on the map, so the search falls back to the city.
+const mapQuery = (address) => {
+  const street = address?.street?.trim();
+  const city = address?.city?.trim();
+  if (!street && !city) return "";
+  return [street, city, "Ethiopia"].filter(Boolean).join(", ");
+};
+
+const DeliveryMap = ({ address, delivered }) => {
+  const query = mapQuery(address);
+  if (!query) return null;
+  const q = encodeURIComponent(query);
+
+  return (
+    <div className="mt-6 border-t border-border pt-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
+          <HiOutlineLocationMarker className="text-primary" size={18} />
+          {delivered ? "Delivered to" : "Delivery Location"}
+        </p>
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${q}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+        >
+          Open in Maps <HiOutlineExternalLink size={13} />
+        </a>
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-border bg-blush">
+        <iframe
+          title="Delivery location map"
+          src={`https://maps.google.com/maps?q=${q}&z=14&output=embed`}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          className="h-56 w-full border-0 md:h-72"
+        />
+      </div>
+      <p className="mt-2 text-[11px] text-stone">
+        The map is approximate and is based on the delivery address you gave.
+      </p>
+    </div>
+  );
+};
 
 const TrackOrder = () => {
   const { token, orders } = useContext(ShopContext);
@@ -134,6 +180,9 @@ const TrackOrder = () => {
               </ul>
             </div>
           </div>
+
+          {/* NEW: map */}
+          <DeliveryMap address={order.address} delivered={order.status === "Delivered"} />
 
           <Link to="/contact" className="btn-outline-rose mt-6 w-full !py-2.5 text-sm">Contact Support</Link>
         </div>

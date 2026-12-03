@@ -8,13 +8,14 @@ import {
   HiOutlineRefresh,
   HiOutlineSupport,
 } from "react-icons/hi";
-import { ShopContext } from "../context/ShopContext";
+import { ShopContext, currency } from "../context/ShopContext";
 import { api } from "../api"; // NEW
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
 import ProductCard from "../components/ProductCard";
 import DynamicSections from "../components/DynamicSections";
 import ProductMarquee from "../components/ProductMarquee";
-import { cldImage, cldSrcSet, cldBgUrl } from "../lib/cloudinary";
+import HeroSlider from "../components/HeroSlider"; // NEW
+import { cldImage, cldBgUrl } from "../lib/cloudinary";
 
 const categoryIcons = {
   habesha: "👗",
@@ -113,6 +114,45 @@ const Home = () => {
   const heroImage =
     t.heroBannerUrl || t.heroSectionBg || firstImage(products[0]);
 
+  // NEW: hero slides. Slide 1 is the hero you edit in Admin; the next slides
+  // feature up to 3 products that have a photo (best sellers first).
+  const heroSlides = useMemo(() => {
+    const first = {
+      id: "hero-main",
+      badge: t.heroBadge,
+      title: t.heroTitle,
+      accent: t.heroTitleAccent,
+      subtitle: t.heroSubtitle,
+      image: heroImage,
+      primary: { label: t.heroPrimaryBtn || "Shop Now", to: "/shop" },
+      secondary: { label: t.heroSecondaryBtn || "Our story", to: "/about" },
+    };
+
+    const withPhoto = (list) => list.filter((p) => firstImage(p));
+    const picks = withPhoto(products.filter((p) => p.bestseller));
+    const extra = withPhoto(products).filter((p) => !picks.includes(p));
+    const featuredSlides = [...picks, ...extra].slice(0, 3).map((p) => {
+      const pid = p.id || p._id;
+      const price = Number(p.price);
+      return {
+        id: `hero-${pid}`,
+        badge: p.bestseller ? "Best Seller" : "New Arrival",
+        title: p.name,
+        accent: Number.isFinite(price) ? `${currency} ${price.toLocaleString()}` : "",
+        subtitle: p.description
+          ? String(p.description).length > 110
+            ? `${String(p.description).slice(0, 110).trim()}…`
+            : String(p.description)
+          : "",
+        image: firstImage(p),
+        primary: { label: "View Product", to: `/product/${pid}` },
+        secondary: { label: "Shop All", to: "/shop" },
+      };
+    });
+
+    return [first, ...featuredSlides];
+  }, [t.heroBadge, t.heroTitle, t.heroTitleAccent, t.heroSubtitle, t.heroPrimaryBtn, t.heroSecondaryBtn, heroImage, products]);
+
   // Category photo = first product photo found in that category
   const categoryCards = useMemo(
     () =>
@@ -140,57 +180,8 @@ const Home = () => {
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section style={sectionStyle("heroSectionBg", "heroSectionColor", t)}>
         <div className="mx-auto max-w-7xl px-5 pt-6 md:px-8 md:pt-8">
-          <div className="relative overflow-hidden rounded-3xl border border-border bg-blush-gradient shadow-card">
-            {/* soft decorative glows */}
-            <span className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-accent/40 blur-3xl" />
-            <span className="pointer-events-none absolute -bottom-20 left-1/3 h-52 w-52 rounded-full bg-primary/10 blur-3xl" />
-
-            <div className="grid items-center md:grid-cols-2">
-              {/* Text */}
-              <div className="relative z-10 px-7 py-12 md:px-14 md:py-20">
-                {t.heroBadge && <span className="chip mb-4">{t.heroBadge}</span>}
-                <h1 className="font-display text-4xl font-medium leading-[1.1] text-ink sm:text-5xl md:text-[56px]">
-                  {t.heroTitle}
-                  <br />
-                  <span className="italic text-primary">{t.heroTitleAccent}</span>
-                </h1>
-                {t.heroSubtitle && (
-                  <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-ink2">
-                    {t.heroSubtitle}
-                  </p>
-                )}
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <Link to="/shop" className="btn-rose">
-                    {t.heroPrimaryBtn || "Shop Now"} <HiArrowRight />
-                  </Link>
-                  <Link to="/about" className="btn-outline-rose">
-                    {t.heroSecondaryBtn || "Our story"}
-                  </Link>
-                </div>
-              </div>
-
-              {/* Photo */}
-              <div className="relative h-[340px] md:h-full md:min-h-[460px]">
-                {heroImage ? (
-                  <img
-                    src={cldImage(heroImage, { w: 1000, h: 900, crop: "fill", gravity: "auto" })}
-                    srcSet={cldSrcSet(heroImage, [600, 900, 1200], { h: undefined, crop: "limit" })}
-                    sizes="(min-width: 768px) 50vw, 100vw"
-                    alt=""
-                    fetchPriority="high"
-                    className="absolute inset-0 h-full w-full object-cover md:[mask-image:linear-gradient(to_right,transparent,black_22%)]"
-                  />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-blush2 to-accent/40" />
-                )}
-                <span className="absolute right-6 top-8 text-right font-script text-3xl leading-tight text-ink2 drop-shadow-sm md:right-10 md:text-4xl">
-                  Live
-                  <br />
-                  Beautifully <span className="text-primary">♡</span>
-                </span>
-              </div>
-            </div>
-          </div>
+          {/* NEW: slider (arrows, 1 / N counter, autoplay) */}
+          <HeroSlider slides={heroSlides} />
         </div>
       </section>
 

@@ -34,6 +34,7 @@ import TrackOrder from "./pages/TrackOrder";
 import Blog from "./pages/Blog";
 import Videos from "./pages/Videos"; // NEW
 import BlogPost from "./pages/BlogPost";
+import NotFound from "./pages/NotFound"; // NEW
 import { ThemeProvider } from "./admin/context/ThemeContext";
 import RequireAdmin from "./admin/components/RequireAdmin";
 import { StorefrontThemeProvider } from "./context/StorefrontThemeContext";
@@ -101,6 +102,7 @@ function App() {
                     <Route path="/blog/:slug" element={<BlogPost />} />
                     <Route path="/videos" element={<Videos />} /> {/* NEW */}
                     <Route path="/login" element={<Login />} />
+                    <Route path="*" element={<NotFound />} /> {/* NEW: 404 */}
                   </Routes>
                 </main>
                 <Footer />
