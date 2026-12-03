@@ -1,5 +1,6 @@
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { toast } from "sonner"; // NEW
 import {
   HiArrowRight,
   HiOutlineTruck,
@@ -8,6 +9,7 @@ import {
   HiOutlineSupport,
 } from "react-icons/hi";
 import { ShopContext } from "../context/ShopContext";
+import { api } from "../api"; // NEW
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
 import ProductCard from "../components/ProductCard";
 import DynamicSections from "../components/DynamicSections";
@@ -69,6 +71,37 @@ const FEATURES = [
 ];
 
 const Home = () => {
+  // NEW: newsletter signup state
+  const [nlEmail, setNlEmail] = useState("");
+  const [nlSending, setNlSending] = useState(false);
+
+  // NEW: there is no newsletter table yet, so a signup arrives as a message in Admin > Messages
+  const joinNewsletter = async (e) => {
+    e.preventDefault();
+    if (nlSending) return;
+    setNlSending(true);
+    try {
+      const data = await api("/api/user/contact", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Newsletter subscriber",
+          email: nlEmail,
+          message: "Please add this email to the newsletter.",
+        }),
+      });
+      if (data.success) {
+        toast.success("Thanks for subscribing!");
+        setNlEmail("");
+      } else {
+        toast.error(data.message || "Could not subscribe. Please try again.");
+      }
+    } catch {
+      toast.error("Could not connect to server");
+    } finally {
+      setNlSending(false);
+    }
+  };
+
   const { products, categories, paymentProviders } = useContext(ShopContext);
   const sf = useStorefrontTheme();
   const t = { ...SF_DEFAULTS, ...sf };
@@ -318,17 +351,21 @@ const Home = () => {
           <h2 className="mx-auto max-w-xl font-display text-3xl font-semibold text-ink md:text-4xl">
             Get first pick of new arrivals.
           </h2>
-          <div className="mx-auto mt-6 flex max-w-md gap-2">
+          {/* NEW: working signup form */}
+          <form onSubmit={joinNewsletter} className="mx-auto mt-6 flex max-w-md gap-2">
             <input
               type="email"
+              required
+              value={nlEmail}
+              onChange={(e) => setNlEmail(e.target.value)}
               placeholder="you@example.com"
               aria-label="Email address"
               className="yuna-input flex-1 !rounded-full !px-5"
             />
-            <button type="button" className="btn-rose">
-              Join
+            <button type="submit" disabled={nlSending} className="btn-rose">
+              {nlSending ? "…" : "Join"}
             </button>
-          </div>
+          </form>
         </div>
       </section>
     </div>
