@@ -16,6 +16,7 @@ const DEFAULT_SECTIONS = [
       { id: "home", label: "Home", href: "/" },
       { id: "shop", label: "Shop", href: "/shop" },
       { id: "about", label: "About", href: "/about" },
+      { id: "blog", label: "Blog", href: "/blog" }, // NEW
       { id: "contact", label: "Contact", href: "/contact" },
     ],
   },
