@@ -39,7 +39,6 @@ const storage = new CloudinaryStorage({
     },
 });
 
-<<<<<<< HEAD
 const fileFilter = (req, file, cb) => {
     const ok =
         file.mimetype.startsWith("image/") ||
@@ -52,9 +51,7 @@ const fileFilter = (req, file, cb) => {
     cb(null, true);
 };
 
-=======
 // Admin uploads (product photos/videos, site images)
->>>>>>> 5c857f1
 const upload = multer({
     storage: storage,
     fileFilter,
