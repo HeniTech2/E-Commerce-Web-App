@@ -17,6 +17,7 @@ import categoryRouter from "./routes/categoryRoute.js";
 import couponRouter from "./routes/couponRoute.js";
 import reviewRouter from "./routes/reviewRoute.js";
 import messageRouter from "./routes/messageRoute.js";
+import blogRouter from "./routes/blogRoute.js"; // NEW
 
 
 const app = express();
@@ -205,6 +206,7 @@ app.use("/api/category", limiter, categoryRouter);
 app.use("/api/coupon", limiter, couponRouter);
 app.use("/api/review", limiter, reviewRouter);
 app.use("/api/message", adminLimiter, messageRouter);
+app.use("/api/blog", limiter, blogRouter); // NEW
 
 
 
