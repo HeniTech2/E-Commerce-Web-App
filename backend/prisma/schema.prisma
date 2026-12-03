@@ -17,6 +17,10 @@ model User {
   addresses Json     @default("[]")
   orders    Order[]
   createdAt DateTime @default(now())
+
+  // NEW: password reset. Only a SHA-256 hash of the emailed token is stored.
+  passwordResetToken   String?   @unique
+  passwordResetExpires DateTime?
 }
 
 model Product {

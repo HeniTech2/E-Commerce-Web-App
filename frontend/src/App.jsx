@@ -12,6 +12,8 @@ import Wishlist from "./pages/Wishlist";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword"; // NEW
+import ResetPassword from "./pages/ResetPassword"; // NEW
 import Profile from "./pages/Profile";
 import AdminLayout from "./admin/AdminLayout";
 import Dashboard from "./admin/pages/Dashboard";
@@ -102,6 +104,8 @@ function App() {
                     <Route path="/blog/:slug" element={<BlogPost />} />
                     <Route path="/videos" element={<Videos />} /> {/* NEW */}
                     <Route path="/login" element={<Login />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} /> {/* NEW */}
+                    <Route path="/reset-password" element={<ResetPassword />} /> {/* NEW */}
                     <Route path="*" element={<NotFound />} /> {/* NEW: 404 */}
                   </Routes>
                 </main>

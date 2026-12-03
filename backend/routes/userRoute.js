@@ -12,6 +12,8 @@ import {
   saveAddress,
   setDefaultAddress,
   removeAddress,
+  forgotPassword,
+  resetPassword,
 } from "../controllers/userController.js";
 import adminAuth from "../middleware/adminAuth.js";
 import authUser from "../middleware/auth.js";
@@ -21,6 +23,8 @@ const userRouter = express.Router();
 userRouter.post("/register", registerUser);
 userRouter.post("/login", loginUser);
 userRouter.post("/admin", adminLogin);
+userRouter.post("/forgot-password", forgotPassword);
+userRouter.post("/reset-password", resetPassword);
 userRouter.post("/profile/get", authUser, getProfile);
 userRouter.post("/profile", authUser, updateProfile);
 userRouter.post("/password", authUser, changePassword);

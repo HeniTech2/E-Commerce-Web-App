@@ -1,9 +1,9 @@
 import validator from "validator";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { randomUUID } from "crypto";
+import { randomUUID, randomBytes, createHash } from "crypto";
 import prisma from "../prismaClient.js";
-import { sendContactEmail } from "../utils/mailer.js";
+import { sendContactEmail, sendPasswordResetEmail, passwordResetLink } from "../utils/mailer.js";
 
 const createToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN });
@@ -170,6 +170,66 @@ const contactUs = async (req, res) => {
   }
 };
 
+// ── Forgot / reset password ──────────────────────────────────────────────────
+// The emailed token is random; only its SHA-256 hash is stored, so a database
+// leak cannot be used to reset anyone's password.
+const RESET_MINUTES = 30;
+const hashToken = (token) => createHash("sha256").update(String(token)).digest("hex");
+
+const forgotPassword = async (req, res) => {
+  // Same answer whether or not the email has an account (no account guessing).
+  const sameAnswer = { success: true, message: "If an account exists for that email, a reset link is on its way." };
+  try {
+    const email = String(req.body.email ?? "").trim().toLowerCase();
+    if (!validator.isEmail(email)) return res.json({ success: false, message: "Please enter a valid email" });
+
+    const user = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
+    if (!user) return res.json(sameAnswer);
+
+    const token = randomBytes(32).toString("hex");
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetToken: hashToken(token),
+        passwordResetExpires: new Date(Date.now() + RESET_MINUTES * 60 * 1000),
+      },
+    });
+
+    sendPasswordResetEmail(user.email, user.name, passwordResetLink(token), RESET_MINUTES);
+    res.json(sameAnswer);
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: "Could not send the reset link. Please try again." });
+  }
+};
+
+const resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body;
+    if (!token || typeof token !== "string") return res.json({ success: false, message: "This reset link is not valid" });
+    if (!password || typeof password !== "string" || password.length < 8) {
+      return res.json({ success: false, message: "Password must be at least 8 characters" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, await bcrypt.genSalt(10));
+
+    // One atomic update: it only matches an unexpired token, and clears it,
+    // so a link can never be used twice.
+    const result = await prisma.user.updateMany({
+      where: { passwordResetToken: hashToken(token), passwordResetExpires: { gt: new Date() } },
+      data: { password: hashedPassword, passwordResetToken: null, passwordResetExpires: null },
+    });
+
+    if (result.count === 0) {
+      return res.json({ success: false, message: "This reset link is invalid or has expired. Please request a new one." });
+    }
+    res.json({ success: true, message: "Password updated. You can sign in now." });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: "Could not reset the password. Please try again." });
+  }
+};
+
 // ── Saved addresses (stored as a JSON array on the user) ─────────────────────
 // Shape matches what Checkout sends: { id, name, phone, street, city, isDefault }
 const MAX_ADDRESSES = 5;
@@ -277,4 +337,6 @@ export {
   saveAddress,
   setDefaultAddress,
   removeAddress,
+  forgotPassword,
+  resetPassword,
 };

@@ -22,6 +22,12 @@ export const loginUser = (email, password) =>
 export const registerUser = (name, email, password) =>
   api("/api/user/register", { method: "POST", body: JSON.stringify({ name, email, password }) });
 
+export const forgotPassword = (email) =>
+  api("/api/user/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+
+export const resetPassword = (token, password) =>
+  api("/api/user/reset-password", { method: "POST", body: JSON.stringify({ token, password }) });
+
 export const adminLogin = (email, password) =>
   api("/api/user/admin", { method: "POST", body: JSON.stringify({ email, password }) });
 
