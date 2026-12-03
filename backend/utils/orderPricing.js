@@ -1,4 +1,5 @@
 import prisma from "../prismaClient.js";
+import { nameError, phoneError, streetError } from "./validate.js";
 
 // Delivery fee added to every order. Keep in sync with the "150" shown in the frontend.
 export const SHIPPING_FEE = Number(process.env.SHIPPING_FEE ?? 150);
@@ -40,12 +41,9 @@ export const cleanAddress = (raw) => {
     city: text(a.city, 80) || "Addis Ababa",
   };
 
-  if (!address.name || !address.street) {
-    throw new OrderError("Please enter your name and street address.");
-  }
-  if (!/^[0-9+\s-]{7,20}$/.test(address.phone)) {
-    throw new OrderError("Please enter a valid phone number.");
-  }
+  // Same rules as the saved-address form and the browser (see utils/validate.js)
+  const problem = nameError(address.name) || phoneError(address.phone) || streetError(address.street);
+  if (problem) throw new OrderError(problem);
   return address;
 };
 
