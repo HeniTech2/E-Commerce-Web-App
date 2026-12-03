@@ -32,6 +32,7 @@ import AdminBlog from "./admin/pages/Blog"; // NEW
 import Faq from "./pages/Faq";
 import TrackOrder from "./pages/TrackOrder";
 import Blog from "./pages/Blog";
+import Videos from "./pages/Videos"; // NEW
 import BlogPost from "./pages/BlogPost";
 import { ThemeProvider } from "./admin/context/ThemeContext";
 import RequireAdmin from "./admin/components/RequireAdmin";
@@ -98,6 +99,7 @@ function App() {
                     <Route path="/track" element={<TrackOrder />} />
                     <Route path="/blog" element={<Blog />} />
                     <Route path="/blog/:slug" element={<BlogPost />} />
+                    <Route path="/videos" element={<Videos />} /> {/* NEW */}
                     <Route path="/login" element={<Login />} />
                   </Routes>
                 </main>
