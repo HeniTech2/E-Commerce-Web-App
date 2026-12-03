@@ -28,8 +28,11 @@ import AdminAnalytics from "./admin/pages/Analytics";
 import AdminMarketing from "./admin/pages/Marketing";
 import AdminReviews from "./admin/pages/Reviews";
 import AdminMessages from "./admin/pages/Messages";
+import AdminBlog from "./admin/pages/Blog"; // NEW
 import Faq from "./pages/Faq";
 import TrackOrder from "./pages/TrackOrder";
+import Blog from "./pages/Blog";
+import BlogPost from "./pages/BlogPost";
 import { ThemeProvider } from "./admin/context/ThemeContext";
 import RequireAdmin from "./admin/components/RequireAdmin";
 import { StorefrontThemeProvider } from "./context/StorefrontThemeContext";
@@ -66,6 +69,7 @@ function App() {
         <Route path="marketing" element={<AdminMarketing />} />
         <Route path="reviews" element={<AdminReviews />} />
         <Route path="messages" element={<AdminMessages />} />
+        <Route path="blog" element={<AdminBlog />} /> {/* NEW */}
       </Route>
 
       {/* Storefront */}
@@ -92,6 +96,8 @@ function App() {
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/faq" element={<Faq />} />
                     <Route path="/track" element={<TrackOrder />} />
+                    <Route path="/blog" element={<Blog />} />
+                    <Route path="/blog/:slug" element={<BlogPost />} />
                     <Route path="/login" element={<Login />} />
                   </Routes>
                 </main>
