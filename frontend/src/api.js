@@ -70,11 +70,11 @@ export const updateCartAPI = (userId, itemId, size = "default", quantity) =>
   api("/api/cart/update", { method: "POST", body: JSON.stringify({ userId, itemId, size, quantity }) });
 
 // Orders
-export const placeOrderCOD = (userId, items, amount, address) =>
-  api("/api/order/place", { method: "POST", body: JSON.stringify({ userId, items, amount, address }) });
+export const placeOrderCOD = (userId, items, amount, address, couponCode = "") =>
+  api("/api/order/place", { method: "POST", body: JSON.stringify({ userId, items, amount, address, couponCode }) });
 
-export const placeOrderChapa = (userId, items, amount, address) =>
-  api("/api/order/chapa", { method: "POST", body: JSON.stringify({ userId, items, amount, address }) });
+export const placeOrderChapa = (userId, items, amount, address, couponCode = "") =>
+  api("/api/order/chapa", { method: "POST", body: JSON.stringify({ userId, items, amount, address, couponCode }) });
 
 // CBE Bank Transfer — multipart because it includes a screenshot file
 export const placeOrderCBE = (formData) =>
@@ -208,8 +208,7 @@ export const removeCoupon = (id) =>
   api("/api/coupon/remove", { method: "POST", body: JSON.stringify({ id }) });
 export const validateCoupon = (code, subtotal) =>
   api("/api/coupon/validate", { method: "POST", body: JSON.stringify({ code, subtotal }) });
-export const redeemCoupon = (code) =>
-  api("/api/coupon/redeem", { method: "POST", body: JSON.stringify({ code }) });
+
 
 // ── Reviews ──────────────────────────────────────────────────────────────────
 export const addReview = (productId, rating, comment) =>

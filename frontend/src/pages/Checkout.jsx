@@ -9,7 +9,7 @@ import {
   HiOutlineLockClosed,
 } from "react-icons/hi";
 import { ShopContext, currency, cbeBankDetails } from "../context/ShopContext";
-import { placeOrderCOD, placeOrderChapa, placeOrderCBE, redeemCoupon, getAddresses, saveAddress } from "../api";
+import { placeOrderCOD, placeOrderChapa, placeOrderCBE, getAddresses, saveAddress } from "../api";
 import { cldImage } from "../lib/cloudinary";
 import { SHIPPING_METHODS, getShippingMethod } from "../lib/shipping";
 import { LIMITS, addressError } from "../lib/validate";
@@ -192,7 +192,6 @@ const Checkout = () => {
 
   const finishOrder = (order) => {
     orderDone.current = true;
-    if (coupon?.code) redeemCoupon(coupon.code).catch(() => {});
     clearCart();
     navigate("/order-success", { state: { order } });
   };
@@ -212,12 +211,13 @@ const Checkout = () => {
 
       const address = { name: form.name, phone: form.phone, street: form.address, city: form.city, deliveryMethod: shipping.id };
       const amount = cartTotal - discount + DELIVERY_FEE;
+      // Only the code is sent. The server works out the real discount itself.
+      const couponCode = discount > 0 && coupon?.code ? coupon.code : "";
 
       if (method?.id === "chapa") {
-        const data = await placeOrderChapa(userId, items, amount, address);
+        const data = await placeOrderChapa(userId, items, amount, address, couponCode);
         if (data.success && data.checkout_url) {
           orderDone.current = true;
-          if (coupon?.code) redeemCoupon(coupon.code).catch(() => {});
           clearCart();
           window.location.href = data.checkout_url;
         } else {
@@ -239,6 +239,7 @@ const Checkout = () => {
         formData.append("items", JSON.stringify(items));
         formData.append("address", JSON.stringify(address));
         formData.append("amount", amount);
+        formData.append("couponCode", couponCode);
         formData.append("txId", cbeTxId.trim());
         formData.append("txProof", cbeProof);
 
@@ -249,7 +250,7 @@ const Checkout = () => {
           setError(data.message || "Failed to submit order for verification");
         }
       } else {
-        const data = await placeOrderCOD(userId, items, amount, address);
+        const data = await placeOrderCOD(userId, items, amount, address, couponCode);
         if (data.success) {
           finishOrder(data.order);
         } else {

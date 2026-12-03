@@ -2,7 +2,7 @@ import axios from "axios";
 import crypto from "crypto";
 import prisma from "../prismaClient.js";
 import { sendOrderConfirmationEmail, sendStatusUpdateEmail } from "../utils/mailer.js";
-import { priceOrder, cleanAddress, reserveStock, OrderError } from "../utils/orderPricing.js";
+import { priceOrder, cleanAddress, reserveStock, reserveCoupon, countCouponUse, OrderError } from "../utils/orderPricing.js";
 import { createNotification } from "./notificationController.js"; // NEW
 
 const ALLOWED_STATUSES = [
@@ -59,17 +59,20 @@ const placeOrder = async (req, res) => {
     if (!user) return fail(res, 401, "User account not found. Please log in again.");
 
     const address = cleanAddress(req.body.address);
-    const { items, amount } = await priceOrder(req.body.items);
+    const { items, amount, discount, couponCode } = await priceOrder(req.body.items, req.body.couponCode);
 
     // Take stock + create the order together: both happen or neither does
     const order = await prisma.$transaction(async (tx) => {
       await reserveStock(tx, items);
+      await reserveCoupon(tx, couponCode);
       const created = await tx.order.create({
         data: {
           userId,
           items,
           address,
           amount,
+          discount,
+          couponCode: couponCode || null,
           paymentMethod: "COD",
           payment: false,
           date: BigInt(Date.now()),
@@ -113,7 +116,7 @@ const placeOrderCBE = async (req, res) => {
     if (!user) return fail(res, 401, "User account not found. Please log in again.");
 
     const address = cleanAddress(req.body.address);
-    const { items, amount } = await priceOrder(req.body.items);
+    const { items, amount, discount, couponCode } = await priceOrder(req.body.items, req.body.couponCode);
 
     // The same transfer receipt must not pay for two orders
     const reused = await prisma.order.findFirst({
@@ -129,6 +132,8 @@ const placeOrderCBE = async (req, res) => {
         items,
         address,
         amount,
+        discount,
+        couponCode: couponCode || null,
         paymentMethod: "CBE Transfer",
         payment: false,
         status: "Pending Verification",
@@ -184,6 +189,7 @@ const verifyCBEPayment = async (req, res) => {
         if (claimed.count === 0) throw new OrderError("This order was already processed.", 409);
 
         await reserveStock(tx, order.items);
+        await countCouponUse(tx, order.couponCode);
         return tx.order.findUnique({ where: { id: orderId } });
       });
 
@@ -242,7 +248,7 @@ const placeOrderChapa = async (req, res) => {
     }
 
     const address = cleanAddress(req.body.address);
-    const { items, amount } = await priceOrder(req.body.items);
+    const { items, amount, discount, couponCode } = await priceOrder(req.body.items, req.body.couponCode);
 
     // Chapa allows max 50 characters in tx_ref
     const txRef = `mq-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
@@ -253,6 +259,8 @@ const placeOrderChapa = async (req, res) => {
         items,
         address,
         amount,
+        discount,
+        couponCode: couponCode || null,
         paymentMethod: "Chapa",
         payment: false,
         txRef,
@@ -347,6 +355,7 @@ const verifyChapaPayment = async (req, res) => {
         if (claimed.count === 0) return "already";
 
         await reserveStock(tx2, order.items);
+        await countCouponUse(tx2, order.couponCode);
         await tx2.user.update({ where: { id: order.userId }, data: { cartData: {} } });
         return "done";
       });
@@ -360,6 +369,7 @@ const verifyChapaPayment = async (req, res) => {
       });
       outcome = claimed.count > 0 ? "stock_issue" : "already";
       if (outcome === "stock_issue") {
+        await countCouponUse(prisma, order.couponCode);
         console.warn(`[order] PAID but out of stock — contact customer. Order ${order.id}`);
       }
     }

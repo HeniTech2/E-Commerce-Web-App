@@ -1,18 +1,5 @@
 import prisma from "../prismaClient.js";
-
-const clean = (code = "") => String(code).trim().toUpperCase().replace(/\s+/g, "");
-
-// Works out the discount for a coupon and a cart subtotal. Returns { ok, message, discount }.
-const evaluate = (coupon, subtotal) => {
-  if (!coupon || !coupon.active) return { ok: false, message: "This coupon is not valid" };
-  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) return { ok: false, message: "This coupon has expired" };
-  if (coupon.maxUses != null && coupon.uses >= coupon.maxUses) return { ok: false, message: "This coupon has been fully used" };
-  if (subtotal < coupon.minOrder) return { ok: false, message: `Spend at least ${coupon.minOrder} to use this coupon` };
-
-  const raw = coupon.type === "percent" ? (subtotal * coupon.value) / 100 : coupon.value;
-  const discount = Math.min(Math.round(raw * 100) / 100, subtotal);
-  return { ok: true, discount };
-};
+import { cleanCode as clean, evaluateCoupon as evaluate } from "../utils/coupon.js";
 
 // Admin
 const listCoupons = async (req, res) => {
@@ -99,7 +86,7 @@ const validateCoupon = async (req, res) => {
 
     res.json({
       success: true,
-      coupon: { code: coupon.code, type: coupon.type, value: coupon.value },
+      coupon: { code: coupon.code, type: coupon.type, value: coupon.value, minOrder: coupon.minOrder },
       discount: result.discount,
     });
   } catch (error) {
@@ -108,17 +95,10 @@ const validateCoupon = async (req, res) => {
   }
 };
 
-// Customer: count one use after an order is placed
+// Kept so older browsers do not break. Uses are now counted by the server when an
+// order is placed or paid, so this route no longer changes anything.
 const redeemCoupon = async (req, res) => {
-  try {
-    const code = clean(req.body.code);
-    if (!code) return res.json({ success: false, message: "code is required" });
-    await prisma.coupon.update({ where: { code }, data: { uses: { increment: 1 } } });
-    res.json({ success: true });
-  } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
-  }
+  res.json({ success: true });
 };
 
 export { listCoupons, addCoupon, updateCoupon, removeCoupon, validateCoupon, redeemCoupon };

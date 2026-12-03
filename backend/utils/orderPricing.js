@@ -1,5 +1,6 @@
 import prisma from "../prismaClient.js";
 import { nameError, phoneError, streetError } from "./validate.js";
+import { cleanCode, evaluateCoupon } from "./coupon.js";
 
 // Delivery fee added to every order. Keep in sync with the "150" shown in the frontend.
 export const SHIPPING_FEE = Number(process.env.SHIPPING_FEE ?? 150);
@@ -49,7 +50,7 @@ export const cleanAddress = (raw) => {
 
 // Build the order from the DATABASE, never from prices sent by the browser.
 // The browser only decides WHICH products, WHICH size and HOW MANY.
-export const priceOrder = async (rawItems) => {
+export const priceOrder = async (rawItems, rawCouponCode = "") => {
   const list = parseMaybeJson(rawItems);
 
   if (!Array.isArray(list) || list.length === 0) {
@@ -122,9 +123,41 @@ export const priceOrder = async (rawItems) => {
   }
 
   subtotal = Math.round(subtotal * 100) / 100;
-  const amount = Math.round((subtotal + SHIPPING_FEE) * 100) / 100;
 
-  return { items, subtotal, amount };
+  // Coupon: looked up and calculated here, never trusted from the browser
+  let discount = 0;
+  let couponCode = "";
+  const code = cleanCode(rawCouponCode);
+  if (code) {
+    const coupon = await prisma.coupon.findUnique({ where: { code } });
+    const result = evaluateCoupon(coupon, subtotal);
+    if (!result.ok) throw new OrderError(result.message);
+    discount = result.discount;
+    couponCode = coupon.code;
+  }
+
+  const amount = Math.round((subtotal - discount + SHIPPING_FEE) * 100) / 100;
+
+  return { items, subtotal, discount, couponCode, amount };
+};
+
+// Count one use of a coupon inside the order transaction (Cash on Delivery).
+// The "lt" condition makes this safe when two customers use the last use together.
+export const reserveCoupon = async (tx, code) => {
+  if (!code) return;
+  const coupon = await tx.coupon.findUnique({ where: { code } });
+  if (!coupon || !coupon.active) throw new OrderError("This coupon is not valid any more.", 409);
+
+  const where = coupon.maxUses == null ? { id: coupon.id } : { id: coupon.id, uses: { lt: coupon.maxUses } };
+  const result = await tx.coupon.updateMany({ where, data: { uses: { increment: 1 } } });
+  if (result.count === 0) throw new OrderError("This coupon has been fully used.", 409);
+};
+
+// Count a use when an order is confirmed later (CBE approved, Chapa paid).
+// The price was already agreed with the customer, so this never fails the order.
+export const countCouponUse = async (db, code) => {
+  if (!code) return;
+  await db.coupon.updateMany({ where: { code }, data: { uses: { increment: 1 } } });
 };
 
 // Take stock inside a database transaction. The "gte" condition makes this safe

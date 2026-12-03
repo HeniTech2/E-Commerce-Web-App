@@ -8,6 +8,7 @@ import {
   placeOrderCOD,
   getWishlist,
   toggleWishlistAPI,
+  validateCoupon,
 } from "../api";
 import { USER_TOKEN_KEY } from "../lib/tokens";
 
@@ -71,6 +72,18 @@ const readProductsCache = () => {
   }
 };
 
+const COUPON_KEY = "yuna_coupon";
+
+const readCoupon = () => {
+  try {
+    const raw = sessionStorage.getItem(COUPON_KEY);
+    const c = raw ? JSON.parse(raw) : null;
+    return c && typeof c.code === "string" ? c : null;
+  } catch {
+    return null;
+  }
+};
+
 export const ShopProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem(USER_TOKEN_KEY) || "");
   const [cachedProducts] = useState(readProductsCache);
@@ -80,6 +93,7 @@ export const ShopProvider = ({ children }) => {
   const [cart, setCart] = useState({});
   const [orders, setOrders] = useState([]);
   const [wishlist, setWishlist] = useState([]); // array of product ids
+  const [coupon, setCoupon] = useState(readCoupon); // { code, type, value, minOrder } or null
 
   const userId = token ? parseToken(token) : null;
 
@@ -147,7 +161,10 @@ export const ShopProvider = ({ children }) => {
   };
 
   const removeFromCart = (itemId, size = "default") => updateQty(itemId, size, 0);
-  const clearCart = () => setCart({});
+  const clearCart = () => {
+    setCart({});
+    setCoupon(null);
+  };
 
   const cartCount = Object.values(cart).reduce(
     (sum, sizes) => sum + Object.values(sizes).reduce((a, b) => a + b, 0),
@@ -159,6 +176,40 @@ export const ShopProvider = ({ children }) => {
     const qty = Object.values(sizes).reduce((a, b) => a + b, 0);
     return sum + (p ? p.price * qty : 0);
   }, 0);
+
+  // ── Coupon ────────────────────────────────────────────────────
+  // The discount is recalculated from the cart, so it follows quantity changes.
+  // The server checks the code again when the order is placed.
+  const discount = (() => {
+    if (!coupon || cartTotal <= 0) return 0;
+    if (cartTotal < (coupon.minOrder || 0)) return 0;
+    const raw = coupon.type === "percent" ? (cartTotal * coupon.value) / 100 : coupon.value;
+    return Math.min(Math.round(raw * 100) / 100, cartTotal);
+  })();
+
+  useEffect(() => {
+    try {
+      if (coupon) sessionStorage.setItem(COUPON_KEY, JSON.stringify(coupon));
+      else sessionStorage.removeItem(COUPON_KEY);
+    } catch {
+      // Storage blocked: the coupon still works until the page is refreshed
+    }
+  }, [coupon]);
+
+  const applyCoupon = async (code) => {
+    try {
+      const data = await validateCoupon(code, cartTotal);
+      if (data.success && data.coupon) {
+        setCoupon(data.coupon);
+        return { success: true };
+      }
+      return { success: false, message: data.message || "Coupon not valid" };
+    } catch {
+      return { success: false, message: "Could not check the coupon. Please try again." };
+    }
+  };
+
+  const removeCoupon = () => setCoupon(null);
 
   const cartItems = Object.entries(cart).flatMap(([id, sizes]) =>
     Object.entries(sizes).map(([size, qty]) => {
@@ -268,6 +319,7 @@ export const ShopProvider = ({ children }) => {
     localStorage.removeItem(USER_TOKEN_KEY);
     setToken("");
     setCart({});
+    setCoupon(null);
     setOrders([]);
     setWishlist([]);
   };
@@ -289,6 +341,11 @@ export const ShopProvider = ({ children }) => {
         clearCart,
         cartCount,
         cartTotal,
+        // coupon
+        coupon,
+        discount,
+        applyCoupon,
+        removeCoupon,
         // orders
         orders,
         placeOrder,
