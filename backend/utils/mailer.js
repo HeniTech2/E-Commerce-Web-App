@@ -284,3 +284,43 @@ export const sendContactEmail = async (senderName, senderEmail, message) => {
     throw error;
   }
 };
+
+// ── Password reset ───────────────────────────────────────────────────────────
+// Sent in the background. The forgot-password page always answers the same way,
+// so a failed email must never change the response.
+export const sendPasswordResetEmail = (toEmail, customerName, resetUrl, minutes = 30) => {
+  try {
+    const body = `
+      <p style="margin:0 0 6px;font-size:15px;">Hi ${esc(customerName)},</p>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:${MUTED};">
+        We received a request to reset your password. Tap the button below to choose a new one.
+        This link works for ${esc(minutes)} minutes and can be used once.
+      </p>
+
+      ${button(resetUrl, "Reset my password")}
+
+      <p style="margin:24px 0 0;font-size:12px;line-height:1.6;color:${MUTED};">
+        If you did not ask for this, you can safely ignore this email. Your password will not change.
+      </p>
+    `;
+
+    sendInBackground(
+      {
+        from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
+        to: toEmail,
+        subject: "Reset your password",
+        html: layout({
+          preheader: "Use this link to choose a new password.",
+          heading: "Reset your password",
+          body,
+        }),
+      },
+      "password reset"
+    );
+  } catch (error) {
+    console.error("Password reset email failed:", error.message);
+  }
+};
+
+export const passwordResetLink = (token) =>
+  `${clientUrl()}/reset-password?token=${encodeURIComponent(token)}`;

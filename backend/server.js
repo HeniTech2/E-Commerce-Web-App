@@ -167,6 +167,8 @@ app.use(
     "/api/user/register",
     "/api/user/admin",
     "/api/user/contact",
+    "/api/user/forgot-password",
+    "/api/user/reset-password",
   ],
   authLimiter
 );
