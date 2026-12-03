@@ -3,7 +3,7 @@ import { sendChatMessage } from "../api";
 
 const GREETING = {
   role: "assistant",
-  text: "Selam! 👋 I'm Selam, Marqato's shopping assistant. Ask me about products, prices, stock, or how payment and delivery work.",
+  text: "Selam! 👋 I'm Selam, Yuna's shopping assistant. Ask me about products, prices, stock, or how payment and delivery work.",
 };
 
 const ChatWidget = () => {
@@ -256,7 +256,7 @@ const ChatWidget = () => {
           {/* Header */}
           <div className="bg-primary text-paper px-4 py-3 flex items-center justify-between">
             <div>
-              <p className="font-display font-semibold text-sm">Selam — Marqato Assistant</p>
+              <p className="font-display font-semibold text-sm">Selam — Yuna Assistant</p>
               <p className="text-xs text-primaryLight/90">
                 {callMode ? callStatus : "AI-powered · usually replies instantly"}
               </p>
