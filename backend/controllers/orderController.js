@@ -273,7 +273,7 @@ const placeOrderChapa = async (req, res) => {
         callback_url: `${process.env.BASE_URL}/api/order/chapa/verify`,
         return_url: `${process.env.CLIENT_URL}/order-success?orderId=${order.id}`,
         customization: {
-          title: "Marqato Payment",
+          title: "Yuna Payment",
           description: `Order ${order.id}`,
         },
       },
