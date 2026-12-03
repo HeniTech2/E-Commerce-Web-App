@@ -239,15 +239,31 @@ export const removeAddress = (id) =>
 export const getMyReviews = () =>
   api("/api/review/mine", { method: "POST", body: JSON.stringify({}) });
 
-// ── Notifications (customer) ─────────────────────────────────────────────────  // NEW
-// The token header identifies the user, so no userId is sent from here.        // NEW
-export const getNotifications = () =>                                            // NEW
-  api("/api/notification/list", { method: "POST", body: JSON.stringify({}) });   // NEW
-export const getUnreadCount = () =>                                              // NEW
-  api("/api/notification/unread", { method: "POST", body: JSON.stringify({}) }); // NEW
-export const markNotificationRead = (id) =>                                      // NEW
-  api("/api/notification/read", { method: "POST", body: JSON.stringify({ id }) }); // NEW
-export const markAllNotificationsRead = () =>                                    // NEW
-  api("/api/notification/read-all", { method: "POST", body: JSON.stringify({}) }); // NEW
-export const removeNotification = (id) =>                                        // NEW
-  api("/api/notification/remove", { method: "POST", body: JSON.stringify({ id }) }); // NEW
+// ── Notifications (customer) ─────────────────────────────────────────────────
+// The token header identifies the user, so no userId is sent from here.
+export const getNotifications = () =>
+  api("/api/notification/list", { method: "POST", body: JSON.stringify({}) });
+export const getUnreadCount = () =>
+  api("/api/notification/unread", { method: "POST", body: JSON.stringify({}) });
+export const markNotificationRead = (id) =>
+  api("/api/notification/read", { method: "POST", body: JSON.stringify({ id }) });
+export const markAllNotificationsRead = () =>
+  api("/api/notification/read-all", { method: "POST", body: JSON.stringify({}) });
+export const removeNotification = (id) =>
+  api("/api/notification/remove", { method: "POST", body: JSON.stringify({ id }) });
+
+// ── Blog ─────────────────────────────────────────────────────────────────────
+// Public: published posts for /blog and /blog/:slug
+export const fetchBlogPosts = () => api("/api/blog/list");
+export const fetchBlogPost = (slug) => api(`/api/blog/${encodeURIComponent(slug)}`);
+
+// Admin: every post (drafts too), create / edit (multipart for the cover image), delete
+export const fetchAllBlogPosts = () => api("/api/blog/all");
+export const saveBlogPost = (formData, isEdit) =>
+  fetch(`${BASE_URL}/api/blog/${isEdit ? "update" : "add"}`, {
+    method: "POST",
+    headers: authHeader(),
+    body: formData,
+  }).then(parseJson);
+export const removeBlogPost = (id) =>
+  api("/api/blog/remove", { method: "POST", body: JSON.stringify({ id }) });

@@ -20,6 +20,7 @@ import {
   HiOutlineArrowsExpand,
   HiOutlineChevronRight,
   HiOutlineExternalLink,
+  HiOutlinePencilAlt, // NEW
   HiMenu,
   HiX,
 } from "react-icons/hi";
@@ -95,6 +96,7 @@ const AdminLayout = () => {
     { to: "/admin/coupons", icon: HiOutlineTicket, label: "Coupons" },
     { to: "/admin/analytics", icon: HiOutlineChartBar, label: "Analytics" },
     { to: "/admin/marketing", icon: HiOutlineSpeakerphone, label: "Marketing" },
+    { to: "/admin/blog", icon: HiOutlinePencilAlt, label: "Blog" }, // NEW
     { to: "/admin/reviews", icon: HiOutlineHeart, label: "Reviews" },
     { to: "/admin/messages", icon: HiOutlineChatAlt2, label: "Messages", badge: counts.messages },
     { to: "/admin/settings", icon: HiOutlineCog, label: "Settings" },
