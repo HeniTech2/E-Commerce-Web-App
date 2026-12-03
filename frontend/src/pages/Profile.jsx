@@ -13,14 +13,16 @@ import {
   HiOutlineCreditCard,
   HiOutlineStar,
   HiOutlineSupport,
+  HiOutlineBell, // NEW
   HiArrowRight,
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
-import { api, updateProfile, changePassword } from "../api";
+import { api, updateProfile, changePassword, getUnreadCount } from "../api"; // NEW: getUnreadCount
 import { cldImage } from "../lib/cloudinary";
 import AddressesTab from "../components/profile/AddressesTab";
 import PaymentMethodsTab from "../components/profile/PaymentMethodsTab";
 import ReviewsTab from "../components/profile/ReviewsTab";
+import NotificationsTab from "../components/profile/NotificationsTab"; // NEW
 
 const statusChip = (status) => {
   switch (status) {
@@ -53,8 +55,9 @@ const Profile = () => {
   const { token, userId, logout, orders, reloadOrders, wishlist } = useContext(ShopContext);
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState("dashboard"); // dashboard | addresses | payments | reviews | settings
+  const [tab, setTab] = useState("dashboard"); // dashboard | addresses | payments | reviews | notifications | settings
   const [user, setUser] = useState(null);
+  const [unread, setUnread] = useState(0); // NEW: unread notifications (sidebar badge)
   const [profileForm, setProfileForm] = useState({ name: "", email: "" });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [savingProfile, setSavingProfile] = useState(false);
@@ -76,6 +79,16 @@ const Profile = () => {
   useEffect(() => {
     if (token) reloadOrders();
   }, [token, reloadOrders]);
+
+  // NEW: load the unread count once so the badge shows before the tab is opened
+  useEffect(() => {
+    if (!token) return;
+    getUnreadCount()
+      .then((d) => {
+        if (d.success) setUnread(d.unread || 0);
+      })
+      .catch(() => {});
+  }, [token]);
 
   const stats = useMemo(() => {
     const valid = (orders || []).filter((o) => o.status !== "Payment Rejected");
@@ -182,6 +195,15 @@ const Profile = () => {
             </button>
             <button className={navBtn(tab === "reviews")} onClick={() => setTab("reviews")}>
               <HiOutlineStar size={18} /> Reviews
+            </button>
+            {/* NEW: Notifications item with unread badge */}
+            <button className={navBtn(tab === "notifications")} onClick={() => setTab("notifications")}>
+              <HiOutlineBell size={18} /> Notifications
+              {unread > 0 && (
+                <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              )}
             </button>
             <button className={navBtn(tab === "settings")} onClick={() => setTab("settings")}>
               <HiOutlineCog size={18} /> Account Settings
@@ -294,6 +316,7 @@ const Profile = () => {
           {tab === "addresses" && <AddressesTab defaultName={user.name} />}
           {tab === "payments" && <PaymentMethodsTab />}
           {tab === "reviews" && <ReviewsTab />}
+          {tab === "notifications" && <NotificationsTab onUnreadChange={setUnread} />} {/* NEW */}
 
           {tab === "settings" && (
             <div>

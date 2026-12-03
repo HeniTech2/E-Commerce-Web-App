@@ -2,11 +2,25 @@ import axios from "axios";
 import prisma from "../prismaClient.js";
 import { sendOrderConfirmationEmail, sendStatusUpdateEmail } from "../utils/mailer.js";
 import { decrementStock } from "./productController.js";
+import { createNotification } from "./notificationController.js"; // NEW
 
 const serializeOrder = (order) => ({
   ...order,
   date: Number(order.date),
 });
+
+// NEW: short, readable order number used in notification text (same style as the UI)
+const orderNo = (id = "") => `#${String(id).slice(0, 8).toUpperCase()}`;
+
+// NEW: what the customer reads when the admin moves an order to a new status
+const STATUS_NOTE = {
+  "Order Placed": "Your order has been confirmed.",
+  Packing: "We are packing your order.",
+  Shipped: "Your order is on its way.",
+  "Out for delivery": "Your order is out for delivery today.",
+  Delivered: "Your order was delivered. Enjoy!",
+  "Payment Rejected": "We could not verify your payment. Please contact us.",
+};
 
 // COD Order
 const placeOrder = async (req, res) => {
@@ -40,6 +54,14 @@ const placeOrder = async (req, res) => {
     if (user.email) {
       await sendOrderConfirmationEmail(user.email, user.name, serializeOrder(newOrder));
     }
+
+    // NEW
+    await createNotification({
+      userId,
+      title: "Order placed",
+      body: `Thank you! Your order ${orderNo(newOrder.id)} has been placed.`,
+      link: `/track?order=${newOrder.id}`,
+    });
 
     res.json({ success: true, message: "Order Placed", order: serializeOrder(newOrder) });
   } catch (error) {
@@ -100,6 +122,14 @@ const placeOrderCBE = async (req, res) => {
       await sendOrderConfirmationEmail(user.email, user.name, serializeOrder(newOrder));
     }
 
+    // NEW
+    await createNotification({
+      userId,
+      title: "Payment under review",
+      body: `We received your transfer receipt for order ${orderNo(newOrder.id)}. We will confirm it shortly.`,
+      link: `/track?order=${newOrder.id}`,
+    });
+
     res.json({ success: true, message: "Order submitted for verification", order: serializeOrder(newOrder) });
   } catch (error) {
     console.log(error);
@@ -128,6 +158,14 @@ const verifyCBEPayment = async (req, res) => {
         await sendStatusUpdateEmail(user.email, user.name, orderId, "Order Placed");
       }
 
+      // NEW
+      await createNotification({
+        userId: order.userId,
+        title: "Payment confirmed",
+        body: `Your transfer for order ${orderNo(orderId)} was verified. Your order is confirmed.`,
+        link: `/track?order=${orderId}`,
+      });
+
       res.json({ success: true, message: "Payment verified — order confirmed", order: serializeOrder(updated) });
     } else {
       const updated = await prisma.order.update({
@@ -139,6 +177,14 @@ const verifyCBEPayment = async (req, res) => {
       if (user?.email) {
         await sendStatusUpdateEmail(user.email, user.name, orderId, "Payment Rejected");
       }
+
+      // NEW
+      await createNotification({
+        userId: order.userId,
+        title: "Payment rejected",
+        body: `We could not verify the transfer for order ${orderNo(orderId)}. Please contact us.`,
+        link: `/track?order=${orderId}`,
+      });
 
       res.json({ success: true, message: "Payment rejected", order: serializeOrder(updated) });
     }
@@ -254,6 +300,10 @@ const verifyChapaPayment = async (req, res) => {
     if (verifyRes.data.status === "success" && verifyRes.data.data.status === "success") {
       const order = await prisma.order.findFirst({ where: { txRef } });
       if (order) {
+        // NEW: Chapa can call this endpoint more than once for the same payment.
+        // Only the first call should notify the customer.
+        const firstTime = !order.payment;
+
         await prisma.order.update({
           where: { id: order.id },
           data: { payment: true },
@@ -269,6 +319,16 @@ const verifyChapaPayment = async (req, res) => {
         const user = await prisma.user.findUnique({ where: { id: order.userId } });
         if (user?.email) {
           await sendOrderConfirmationEmail(user.email, user.name, serializeOrder(updatedOrder));
+        }
+
+        // NEW
+        if (firstTime) {
+          await createNotification({
+            userId: order.userId,
+            title: "Payment received",
+            body: `Your payment for order ${orderNo(order.id)} was successful.`,
+            link: `/track?order=${order.id}`,
+          });
         }
       }
       res.json({ success: true });
@@ -329,6 +389,14 @@ const updateStatus = async (req, res) => {
     if (user?.email) {
       await sendStatusUpdateEmail(user.email, user.name, orderId, status);
     }
+
+    // NEW
+    await createNotification({
+      userId: order.userId,
+      title: `Order ${status}`,
+      body: `${orderNo(orderId)}: ${STATUS_NOTE[status] || `Your order status is now "${status}".`}`,
+      link: `/track?order=${orderId}`,
+    });
 
     res.json({ success: true, message: "Status Updated" });
   } catch (error) {

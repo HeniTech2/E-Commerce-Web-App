@@ -238,3 +238,16 @@ export const removeAddress = (id) =>
 // ── My reviews (customer) ────────────────────────────────────────────────────
 export const getMyReviews = () =>
   api("/api/review/mine", { method: "POST", body: JSON.stringify({}) });
+
+// ── Notifications (customer) ─────────────────────────────────────────────────  // NEW
+// The token header identifies the user, so no userId is sent from here.        // NEW
+export const getNotifications = () =>                                            // NEW
+  api("/api/notification/list", { method: "POST", body: JSON.stringify({}) });   // NEW
+export const getUnreadCount = () =>                                              // NEW
+  api("/api/notification/unread", { method: "POST", body: JSON.stringify({}) }); // NEW
+export const markNotificationRead = (id) =>                                      // NEW
+  api("/api/notification/read", { method: "POST", body: JSON.stringify({ id }) }); // NEW
+export const markAllNotificationsRead = () =>                                    // NEW
+  api("/api/notification/read-all", { method: "POST", body: JSON.stringify({}) }); // NEW
+export const removeNotification = (id) =>                                        // NEW
+  api("/api/notification/remove", { method: "POST", body: JSON.stringify({ id }) }); // NEW
