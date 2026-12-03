@@ -238,3 +238,19 @@ export const removeAddress = (id) =>
 // ── My reviews (customer) ────────────────────────────────────────────────────
 export const getMyReviews = () =>
   api("/api/review/mine", { method: "POST", body: JSON.stringify({}) });
+
+// ── Blog ─────────────────────────────────────────────────────────────────────
+// NEW SECTION. Public: published posts for /blog and /blog/:slug
+export const fetchBlogPosts = () => api("/api/blog/list");
+export const fetchBlogPost = (slug) => api(`/api/blog/${encodeURIComponent(slug)}`);
+
+// Admin: every post (drafts too), create / edit (multipart for the cover image), delete
+export const fetchAllBlogPosts = () => api("/api/blog/all");
+export const saveBlogPost = (formData, isEdit) =>
+  fetch(`${BASE_URL}/api/blog/${isEdit ? "update" : "add"}`, {
+    method: "POST",
+    headers: authHeader(),
+    body: formData,
+  }).then(parseJson);
+export const removeBlogPost = (id) =>
+  api("/api/blog/remove", { method: "POST", body: JSON.stringify({ id }) });
