@@ -9,10 +9,12 @@ import {
   HiX,
   HiOutlineClipboardList,
   HiOutlineHeart,
+  HiOutlineBell, // NEW
   HiChevronDown,
 } from "react-icons/hi";
 import { ShopContext, categories } from "../context/ShopContext";
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
+import { getUnreadCount } from "../api"; // NEW
 import { cldImage } from "../lib/cloudinary";
 import { YunaFlower } from "./YunaLogo";
 
@@ -37,6 +39,7 @@ const Navbar = () => {
   const [search, setSearch] = useState("");
   const [links, setLinks] = useState(DEFAULT_LINKS);
   const [brand, setBrand] = useState(DEFAULT_BRAND);
+  const [unread, setUnread] = useState(0); // NEW: unread notifications for the bell
   const catRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -73,6 +76,26 @@ const Navbar = () => {
       })
       .catch(() => {});
   }, []);
+
+  // NEW: unread notification count — on login, on every page change, and every 60 seconds
+  useEffect(() => {
+    if (!token) {
+      setUnread(0);
+      return undefined;
+    }
+
+    const loadUnread = () => {
+      getUnreadCount()
+        .then((d) => {
+          if (d.success) setUnread(d.unread || 0);
+        })
+        .catch(() => {});
+    };
+
+    loadUnread();
+    const timer = setInterval(loadUnread, 60000);
+    return () => clearInterval(timer);
+  }, [token, location.pathname]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -242,6 +265,19 @@ const Navbar = () => {
                 </Link>
               )}
 
+              {/* NEW: notification bell */}
+              {token && (
+                <Link
+                  to="/profile?tab=notifications"
+                  className={iconBtn}
+                  style={{ color: navLinkColor }}
+                  title="Notifications"
+                >
+                  <HiOutlineBell size={20} />
+                  <Badge count={unread} />
+                </Link>
+              )}
+
               <Link to="/wishlist" className={iconBtn} style={{ color: navLinkColor }} title="Wishlist">
                 <HiOutlineHeart size={20} />
                 <Badge count={wishlistCount} />
@@ -390,6 +426,20 @@ const Navbar = () => {
                 style={{ color: navLinkColor }}
               >
                 <HiOutlineClipboardList size={18} /> My orders
+              </Link>
+              {/* NEW: Notifications row with unread badge */}
+              <Link
+                to="/profile?tab=notifications"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition-colors hover:bg-blush"
+                style={{ color: navLinkColor }}
+              >
+                <HiOutlineBell size={18} /> Notifications
+                {unread > 0 && (
+                  <span className="ml-auto rounded-full bg-primaryLight px-2 py-0.5 text-[10px] font-bold text-primary">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </Link>
               <button
                 onClick={handleLogout}

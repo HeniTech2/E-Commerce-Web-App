@@ -1,5 +1,5 @@
 import { useState, useContext, useEffect, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom"; // NEW: useSearchParams, useLocation
 import { toast } from "sonner";
 import {
   HiOutlineViewGrid,
@@ -13,16 +13,16 @@ import {
   HiOutlineCreditCard,
   HiOutlineStar,
   HiOutlineSupport,
-  HiOutlineBell, // NEW
+  HiOutlineBell,
   HiArrowRight,
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
-import { api, updateProfile, changePassword, getUnreadCount } from "../api"; // NEW: getUnreadCount
+import { api, updateProfile, changePassword, getUnreadCount } from "../api";
 import { cldImage } from "../lib/cloudinary";
 import AddressesTab from "../components/profile/AddressesTab";
 import PaymentMethodsTab from "../components/profile/PaymentMethodsTab";
 import ReviewsTab from "../components/profile/ReviewsTab";
-import NotificationsTab from "../components/profile/NotificationsTab"; // NEW
+import NotificationsTab from "../components/profile/NotificationsTab";
 
 const statusChip = (status) => {
   switch (status) {
@@ -42,6 +42,9 @@ const statusChip = (status) => {
 const PROMO_CODE = "";
 const PROMO_TEXT = "Get 15% OFF your next order";
 
+// NEW: tab names that can be opened with /profile?tab=...
+const VALID_TABS = ["dashboard", "addresses", "payments", "reviews", "notifications", "settings"];
+
 const shortId = (id = "") => `#${String(id).slice(0, 8).toUpperCase()}`;
 
 const StatCard = ({ value, label }) => (
@@ -54,14 +57,23 @@ const StatCard = ({ value, label }) => (
 const Profile = () => {
   const { token, userId, logout, orders, reloadOrders, wishlist } = useContext(ShopContext);
   const navigate = useNavigate();
+  const location = useLocation(); // NEW
+  const [searchParams] = useSearchParams(); // NEW
+  const urlTab = searchParams.get("tab"); // NEW
 
-  const [tab, setTab] = useState("dashboard"); // dashboard | addresses | payments | reviews | notifications | settings
+  // NEW: start on the tab named in the URL (?tab=notifications), otherwise the dashboard
+  const [tab, setTab] = useState(VALID_TABS.includes(urlTab) ? urlTab : "dashboard");
   const [user, setUser] = useState(null);
-  const [unread, setUnread] = useState(0); // NEW: unread notifications (sidebar badge)
+  const [unread, setUnread] = useState(0); // unread notifications (sidebar badge)
   const [profileForm, setProfileForm] = useState({ name: "", email: "" });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+
+  // NEW: if the user clicks the navbar bell while already on this page, switch tab again
+  useEffect(() => {
+    if (VALID_TABS.includes(urlTab)) setTab(urlTab);
+  }, [urlTab, location.key]);
 
   useEffect(() => {
     if (!token) {
@@ -80,7 +92,7 @@ const Profile = () => {
     if (token) reloadOrders();
   }, [token, reloadOrders]);
 
-  // NEW: load the unread count once so the badge shows before the tab is opened
+  // Load the unread count once so the badge shows before the tab is opened
   useEffect(() => {
     if (!token) return;
     getUnreadCount()
@@ -196,7 +208,6 @@ const Profile = () => {
             <button className={navBtn(tab === "reviews")} onClick={() => setTab("reviews")}>
               <HiOutlineStar size={18} /> Reviews
             </button>
-            {/* NEW: Notifications item with unread badge */}
             <button className={navBtn(tab === "notifications")} onClick={() => setTab("notifications")}>
               <HiOutlineBell size={18} /> Notifications
               {unread > 0 && (
@@ -316,7 +327,7 @@ const Profile = () => {
           {tab === "addresses" && <AddressesTab defaultName={user.name} />}
           {tab === "payments" && <PaymentMethodsTab />}
           {tab === "reviews" && <ReviewsTab />}
-          {tab === "notifications" && <NotificationsTab onUnreadChange={setUnread} />} {/* NEW */}
+          {tab === "notifications" && <NotificationsTab onUnreadChange={setUnread} />}
 
           {tab === "settings" && (
             <div>
