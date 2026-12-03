@@ -1,5 +1,5 @@
 import { useState, useContext } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { HiEye, HiEyeOff, HiArrowRight } from "react-icons/hi";
 import { ShopContext } from "../context/ShopContext";
@@ -144,6 +144,13 @@ const Login = () => {
                   {showPw ? <HiEyeOff size={18} /> : <HiEye size={18} />}
                 </button>
               </div>
+              {mode === "login" && (
+                <div className="mt-2 text-right">
+                  <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+                    Forgot password?
+                  </Link>
+                </div>
+              )}
             </div>
 
             <button type="submit" disabled={loading} className="btn-rose w-full !py-3.5 text-sm">
