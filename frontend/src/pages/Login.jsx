@@ -5,6 +5,7 @@ import { HiEye, HiEyeOff, HiArrowRight } from "react-icons/hi";
 import { ShopContext } from "../context/ShopContext";
 import { loginUser, registerUser } from "../api";
 import { ADMIN_TOKEN_KEY } from "../lib/tokens";
+import { LIMITS, PASSWORD_HINT, cleanLine, emailError, nameError, normalizeEmail, passwordError } from "../lib/validate";
 import YunaLogo, { YunaFlower } from "../components/YunaLogo";
 
 const Login = () => {
@@ -17,12 +18,27 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const name = cleanLine(form.name);
+    const email = normalizeEmail(form.email);
+
+    // Check the form before sending. Login only needs both fields; the stronger
+    // password rules apply when CHOOSING a password, so older accounts can still sign in.
+    const problem =
+      mode === "signup"
+        ? nameError(name) || emailError(email) || passwordError(form.password)
+        : emailError(email) || (form.password ? null : "Please enter your password");
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
     setLoading(true);
     try {
       const data =
         mode === "login"
-          ? await loginUser(form.email, form.password)
-          : await registerUser(form.name, form.email, form.password);
+          ? await loginUser(email, form.password)
+          : await registerUser(name, email, form.password);
 
       if (data.success && data.isAdmin) {
         // Admin signed in from the public page: go to the dashboard.
@@ -96,6 +112,7 @@ const Login = () => {
                   id="login-name"
                   required
                   autoComplete="name"
+                  maxLength={LIMITS.name.max}
                   placeholder="Sarah Johnson"
                   className="yuna-input"
                   value={form.name}
@@ -113,6 +130,7 @@ const Login = () => {
                 required
                 type="email"
                 autoComplete="email"
+                maxLength={LIMITS.email.max}
                 placeholder="you@email.com"
                 className="yuna-input"
                 value={form.email}
@@ -130,6 +148,7 @@ const Login = () => {
                   required
                   type={showPw ? "text" : "password"}
                   autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  maxLength={128}
                   placeholder="••••••••"
                   className="yuna-input !pr-11"
                   value={form.password}
@@ -144,6 +163,7 @@ const Login = () => {
                   {showPw ? <HiEyeOff size={18} /> : <HiEye size={18} />}
                 </button>
               </div>
+              {mode === "signup" && <p className="mt-1.5 text-xs text-stone">{PASSWORD_HINT}</p>}
               {mode === "login" && (
                 <div className="mt-2 text-right">
                   <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">

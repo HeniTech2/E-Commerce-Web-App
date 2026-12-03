@@ -12,6 +12,7 @@ import { ShopContext, currency, cbeBankDetails } from "../context/ShopContext";
 import { placeOrderCOD, placeOrderChapa, placeOrderCBE, redeemCoupon, getAddresses, saveAddress } from "../api";
 import { cldImage } from "../lib/cloudinary";
 import { SHIPPING_METHODS, getShippingMethod } from "../lib/shipping";
+import { LIMITS, addressError } from "../lib/validate";
 
 const STEPS = ["Shipping", "Payment", "Review"];
 
@@ -161,8 +162,9 @@ const Checkout = () => {
   };
 
   const goToPayment = () => {
-    if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
-      setError("Please fill in your name, phone and street address.");
+    const problem = addressError({ name: form.name, phone: form.phone, street: form.address, city: form.city });
+    if (problem) {
+      setError(problem);
       return;
     }
     setError("");
@@ -356,20 +358,20 @@ const Checkout = () => {
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label className={label} htmlFor="ck-name">Full name</label>
-                        <input id="ck-name" required value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" className="yuna-input" />
+                        <input id="ck-name" required maxLength={LIMITS.name.max} value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" className="yuna-input" />
                       </div>
                       <div>
                         <label className={label} htmlFor="ck-phone">Phone</label>
-                        <input id="ck-phone" required value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="09xx xxx xxx" className="yuna-input" />
+                        <input id="ck-phone" required maxLength={20} inputMode="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="09xx xxx xxx" className="yuna-input" />
                       </div>
                     </div>
                     <div>
                       <label className={label} htmlFor="ck-address">Street address / Kebele</label>
-                      <input id="ck-address" required value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Street address / Kebele" className="yuna-input" />
+                      <input id="ck-address" required maxLength={LIMITS.street.max} value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Street address / Kebele" className="yuna-input" />
                     </div>
                     <div>
                       <label className={label} htmlFor="ck-city">City</label>
-                      <input id="ck-city" required value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="City" className="yuna-input" />
+                      <input id="ck-city" required maxLength={LIMITS.city.max} value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="City" className="yuna-input" />
                     </div>
                     {addresses.length < 5 && (
                       <label className="flex items-center gap-2 text-sm text-ink2">
