@@ -159,3 +159,20 @@ model Message {
   status    String   @default("unread") // "unread" | "read" | "replied"
   createdAt DateTime @default(now())
 }
+
+// NEW MODEL — blog posts shown on /blog and managed from Admin
+model BlogPost {
+  id          String   @id @default(uuid())
+  title       String
+  slug        String   @unique
+  excerpt     String?
+  body        String
+  image       String?
+  category    String   @default("Style")
+  author      String   @default("Yuna Team")
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published, createdAt])
+}
