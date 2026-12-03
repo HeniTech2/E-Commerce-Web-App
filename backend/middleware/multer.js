@@ -39,6 +39,7 @@ const storage = new CloudinaryStorage({
     },
 });
 
+<<<<<<< HEAD
 const fileFilter = (req, file, cb) => {
     const ok =
         file.mimetype.startsWith("image/") ||
@@ -51,10 +52,27 @@ const fileFilter = (req, file, cb) => {
     cb(null, true);
 };
 
+=======
+// Admin uploads (product photos/videos, site images)
+>>>>>>> 5c857f1
 const upload = multer({
     storage: storage,
     fileFilter,
     limits: { fileSize: 100 * 1024 * 1024 },
+});
+
+// Customer payment proof: one small image only
+const imageOnly = (req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) return cb(null, true);
+    const error = new Error("Only image files are allowed for the payment screenshot.");
+    error.status = 400;
+    cb(error);
+};
+
+export const proofUpload = multer({
+    storage: storage,
+    limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+    fileFilter: imageOnly,
 });
 
 export default upload;
