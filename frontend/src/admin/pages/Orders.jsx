@@ -1,20 +1,31 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import {
+  HiOutlineClipboardCopy,
+  HiCheck,
+  HiOutlineShoppingCart,
+  HiOutlineClock,
+  HiOutlineTruck,
+  HiOutlineCash,
+  HiChevronRight,
+} from "react-icons/hi";
 import { getAllOrders, updateOrderStatus, verifyCBEPayment } from "../../api";
-import { currency } from "../../context/ShopContext";
-import { HiOutlineClipboardCopy, HiCheck } from "react-icons/hi";
+import {
+  PageHeader,
+  StatTile,
+  Pill,
+  Modal,
+  Empty,
+  Loading,
+  SearchBox,
+  money,
+  fmtDate,
+  shortId,
+  orderTone,
+} from "../components/AdminUI";
 
 const STATUSES = ["Order Placed", "Packing", "Shipped", "Out for delivery", "Delivered"];
-
-const statusStyle = (status) => {
-  switch (status) {
-    case "Delivered": return "bg-success/10 text-success";
-    case "Shipped": return "bg-primaryLight text-primary";
-    case "Packing": return "bg-warning/10 text-warning";
-    case "Pending Verification": return "bg-warning/10 text-warning";
-    case "Payment Rejected": return "bg-danger/10 text-danger";
-    default: return "bg-surface text-stone";
-  }
-};
+const IN_PROGRESS = ["Packing", "Shipped", "Out for delivery"];
+const FILTERS = ["All", ...STATUSES, "Pending Verification", "Payment Rejected"];
 
 const CopyableRef = ({ value }) => {
   const [copied, setCopied] = useState(false);
@@ -31,15 +42,16 @@ const CopyableRef = ({ value }) => {
 
   return (
     <button
+      type="button"
       onClick={copy}
-      className="flex items-center gap-1.5 font-mono text-xs bg-surface border border-border rounded-lg px-2.5 py-1.5 hover:border-primary/40 transition-colors"
-      title="Click to copy transaction reference"
+      title="Click to copy"
+      className="flex items-center gap-1.5 rounded-lg border border-border bg-blush px-2.5 py-1.5 font-mono text-xs text-ink transition-colors hover:border-primary/40"
     >
       {value}
       {copied ? (
-        <HiCheck size={13} className="text-success shrink-0" />
+        <HiCheck size={13} className="shrink-0 text-success" />
       ) : (
-        <HiOutlineClipboardCopy size={13} className="text-stoneLight shrink-0" />
+        <HiOutlineClipboardCopy size={13} className="shrink-0 text-stoneLight" />
       )}
     </button>
   );
@@ -48,8 +60,11 @@ const CopyableRef = ({ value }) => {
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [verifying, setVerifying] = useState(null); // orderId currently being approved/rejected
+  const [verifying, setVerifying] = useState(null); // orderId being approved / rejected
   const [toast, setToast] = useState(null); // { type: "success" | "error", message }
+  const [filter, setFilter] = useState("All");
+  const [q, setQ] = useState("");
+  const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -58,14 +73,15 @@ const AdminOrders = () => {
   }, [toast]);
 
   useEffect(() => {
-    getAllOrders().then((data) => {
-      if (data.success) setOrders(data.orders || []);
-      setLoading(false);
-    });
+    getAllOrders()
+      .then((data) => {
+        if (data.success) setOrders(data.orders || []);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const handleStatusChange = async (orderId, status) => {
-    setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status } : o));
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
     await updateOrderStatus(orderId, status);
   };
 
@@ -82,7 +98,9 @@ const AdminOrders = () => {
       );
       setToast({
         type: "success",
-        message: approve ? "Payment approved — order confirmed and customer notified." : "Payment rejected — customer notified.",
+        message: approve
+          ? "Payment approved — order confirmed and customer notified."
+          : "Payment rejected — customer notified.",
       });
     } else {
       setToast({ type: "error", message: data.message || "Something went wrong. Please try again." });
@@ -90,146 +108,263 @@ const AdminOrders = () => {
     setVerifying(null);
   };
 
-  if (loading) return <div className="p-8 text-stone text-sm">Loading orders…</div>;
+  const stats = useMemo(() => {
+    const valid = orders.filter((o) => o.status !== "Payment Rejected");
+    return {
+      total: orders.length,
+      pending: orders.filter((o) => o.status === "Pending Verification").length,
+      moving: orders.filter((o) => IN_PROGRESS.includes(o.status)).length,
+      revenue: valid.reduce((s, o) => s + (o.amount || 0), 0),
+    };
+  }, [orders]);
+
+  const counts = useMemo(() => {
+    const c = { All: orders.length };
+    orders.forEach((o) => {
+      c[o.status] = (c[o.status] || 0) + 1;
+    });
+    return c;
+  }, [orders]);
+
+  const filtered = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (filter !== "All" && o.status !== filter) return false;
+      if (!term) return true;
+      const hay = `${o.id} ${o.address?.name || ""} ${o.address?.phone || ""} ${o.paymentMethod || ""}`.toLowerCase();
+      return hay.includes(term);
+    });
+  }, [orders, filter, q]);
+
+  const open = orders.find((o) => o.id === openId) || null;
+  const isChapa = open?.paymentMethod === "Chapa";
+  const isCbe = open?.paymentMethod === "CBE Transfer";
+  const isPendingCbe = isCbe && open?.status === "Pending Verification";
+
+  if (loading) return <Loading label="Loading orders…" />;
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       {toast && (
         <div
-          className={`fixed top-6 right-6 z-50 px-5 py-3 rounded-xl shadow-card text-sm font-medium ${
-            toast.type === "success" ? "bg-success text-white" : "bg-danger text-white"
+          className={`fixed right-6 top-6 z-[60] rounded-xl px-5 py-3 text-sm font-medium text-white shadow-card ${
+            toast.type === "success" ? "bg-success" : "bg-danger"
           }`}
         >
           {toast.message}
         </div>
       )}
-      <h1 className="font-display text-3xl font-bold mb-1">Orders</h1>
-      <p className="text-stone text-sm mb-8">{orders.length} orders total</p>
 
-      {orders.length === 0 ? (
-        <div className="bg-white border border-border rounded-2xl shadow-card p-8 text-center text-stone text-sm">
-          No orders yet — they'll show up here once customers check out.
-        </div>
+      <PageHeader title="Orders" subtitle={`${orders.length} orders total`}>
+        <SearchBox value={q} onChange={setQ} placeholder="Search order, name or phone…" />
+      </PageHeader>
+
+      <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatTile icon={HiOutlineShoppingCart} label="Total orders" value={stats.total.toLocaleString()} />
+        <StatTile icon={HiOutlineClock} label="Awaiting verification" value={stats.pending.toLocaleString()} />
+        <StatTile icon={HiOutlineTruck} label="In progress" value={stats.moving.toLocaleString()} />
+        <StatTile icon={HiOutlineCash} label="Revenue" value={money(stats.revenue)} />
+      </div>
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {FILTERS.filter((f) => f === "All" || counts[f]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => setFilter(f)}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              filter === f
+                ? "border-primary bg-primary text-white shadow-soft"
+                : "border-border bg-white text-ink2 hover:border-primary/40"
+            }`}
+          >
+            {f} <span className={filter === f ? "text-white/80" : "text-stone"}>({counts[f] || 0})</span>
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <Empty>
+          {orders.length === 0
+            ? "No orders yet — they'll show up here once customers check out."
+            : "No orders match your filters."}
+        </Empty>
       ) : (
-        <div className="space-y-4">
-          {orders.map((o) => {
-            const isChapa = o.paymentMethod === "Chapa";
-            const isCbe = o.paymentMethod === "CBE Transfer";
-            const isPendingCbe = isCbe && o.status === "Pending Verification";
-            return (
-              <div key={o.id} className="bg-white border border-border rounded-2xl shadow-card p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <div>
-                    <p className="font-display font-bold font-mono text-sm">{o.id}</p>
-                    <p className="text-xs text-stone">{new Date(o.date).toLocaleString()}</p>
-                  </div>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${statusStyle(o.status)}`}>{o.status}</span>
-                    <span className="text-sm text-stone">{o.paymentMethod}</span>
-                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${o.payment ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`}>
-                      {o.payment ? "Paid" : "Unpaid"}
-                    </span>
-                    {!isPendingCbe && (
-                      <select
-                        value={o.status}
-                        onChange={(e) => handleStatusChange(o.id, e.target.value)}
-                        className="border border-border bg-paper2 rounded-lg px-3 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-primary/30"
-                      >
-                        {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
+        <div className="adm-card overflow-x-auto">
+          <table className="w-full min-w-[760px]">
+            <thead>
+              <tr>
+                <th className="adm-th">Order</th>
+                <th className="adm-th">Customer</th>
+                <th className="adm-th">Payment</th>
+                <th className="adm-th">Status</th>
+                <th className="adm-th text-right">Total</th>
+                <th className="adm-th" aria-label="Open" />
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((o) => (
+                <tr
+                  key={o.id}
+                  onClick={() => setOpenId(o.id)}
+                  className="cursor-pointer hover:bg-blush/60"
+                >
+                  <td className="adm-td">
+                    <div className="flex items-center gap-3">
+                      {Array.isArray(o.items) && o.items[0]?.image ? (
+                        <img src={o.items[0].image} alt="" className="h-11 w-9 rounded-lg object-cover" />
+                      ) : (
+                        <span className="flex h-11 w-9 items-center justify-center rounded-lg bg-primaryLight text-primary">
+                          <HiOutlineShoppingCart size={16} />
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink">{shortId(o.id)}</p>
+                        <p className="text-xs text-stone">{fmtDate(o.date)}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="adm-td">
+                    <p className="truncate font-medium text-ink">{o.address?.name || "—"}</p>
+                    <p className="truncate text-xs text-stone">{o.address?.phone || ""}</p>
+                  </td>
+                  <td className="adm-td">
+                    <p className="text-ink2">{o.paymentMethod || "—"}</p>
+                    <Pill tone={o.payment ? "green" : "red"}>{o.payment ? "Paid" : "Unpaid"}</Pill>
+                  </td>
+                  <td className="adm-td">
+                    <Pill tone={orderTone(o.status)}>{o.status}</Pill>
+                  </td>
+                  <td className="adm-td text-right font-semibold">{money(o.amount)}</td>
+                  <td className="adm-td text-right text-stoneLight">
+                    <HiChevronRight size={18} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal open={!!open} onClose={() => setOpenId(null)} title={open ? `Order ${shortId(open.id)}` : ""} wide>
+        {open && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="break-all font-mono text-xs text-stone">{open.id}</p>
+                <p className="text-xs text-stone">{new Date(open.date).toLocaleString()}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill tone={orderTone(open.status)}>{open.status}</Pill>
+                <Pill tone={open.payment ? "green" : "red"}>{open.payment ? "Paid" : "Unpaid"}</Pill>
+                {!isPendingCbe && open.status !== "Payment Rejected" && (
+                  <select
+                    value={open.status}
+                    onChange={(e) => handleStatusChange(open.id, e.target.value)}
+                    className="yuna-input !w-auto !rounded-lg !py-1.5 text-xs font-medium"
+                  >
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+
+            {/* CBE transfer — screenshot + tx ID + approve / reject */}
+            {isCbe && (
+              <div className="rounded-2xl border border-border bg-blush p-4">
+                <div className="flex flex-wrap items-start gap-4">
+                  {open.txProof && (
+                    <a href={open.txProof} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                      <img
+                        src={open.txProof}
+                        alt="Transfer screenshot"
+                        className="h-24 w-24 rounded-xl border border-border object-cover transition-opacity hover:opacity-80"
+                      />
+                    </a>
+                  )}
+                  <div className="min-w-[180px] flex-1">
+                    <p className="mb-1 text-xs text-stone">CBE transaction ID</p>
+                    <p className="mb-3 font-mono text-sm font-semibold text-ink">{open.txId || "—"}</p>
+                    {isPendingCbe ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleVerify(open.id, true)}
+                          disabled={verifying === open.id}
+                          className="rounded-lg bg-success px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {verifying === open.id ? "..." : "✓ Approve payment"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleVerify(open.id, false)}
+                          disabled={verifying === open.id}
+                          className="rounded-lg bg-danger px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {verifying === open.id ? "..." : "✕ Reject"}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-stone">
+                        {open.status === "Payment Rejected" ? "This transfer was rejected." : "Verified ✓"}
+                      </p>
                     )}
                   </div>
                 </div>
-
-                {/* CBE transfer — screenshot + tx ID + approve/reject */}
-                {isCbe && (
-                  <div className="mb-3 border border-border rounded-xl p-4 bg-paper2">
-                    <div className="flex flex-wrap items-start gap-4">
-                      {o.txProof && (
-                        <a href={o.txProof} target="_blank" rel="noopener noreferrer" className="shrink-0">
-                          <img
-                            src={o.txProof}
-                            alt="Transfer screenshot"
-                            className="w-24 h-24 object-cover rounded-lg border border-border hover:opacity-80 transition-opacity"
-                          />
-                        </a>
-                      )}
-                      <div className="flex-1 min-w-[180px]">
-                        <p className="text-xs text-stone mb-1">CBE transaction ID</p>
-                        <p className="font-mono text-sm font-semibold mb-3">{o.txId || "—"}</p>
-
-                        {isPendingCbe ? (
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleVerify(o.id, true)}
-                              disabled={verifying === o.id}
-                              className="bg-success text-white text-xs font-semibold px-4 py-2 rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
-                            >
-                              {verifying === o.id ? "..." : "✓ Approve payment"}
-                            </button>
-                            <button
-                              onClick={() => handleVerify(o.id, false)}
-                              disabled={verifying === o.id}
-                              className="bg-danger text-white text-xs font-semibold px-4 py-2 rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
-                            >
-                              {verifying === o.id ? "..." : "✕ Reject"}
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-stone">
-                            {o.status === "Payment Rejected" ? "This transfer was rejected." : "Verified ✓"}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Chapa transaction reference — proof of payment */}
-                {isChapa && o.txRef && (
-                  <div className="flex items-center gap-2 mb-3 text-xs">
-                    <span className="text-stone">Chapa transaction ref:</span>
-                    <CopyableRef value={o.txRef} />
-                    <a
-                      href={`https://dashboard.chapa.co/transactions?search=${encodeURIComponent(o.txRef)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline"
-                    >
-                      Verify on Chapa →
-                    </a>
-                  </div>
-                )}
-
-                {/* Items */}
-                {Array.isArray(o.items) && o.items.length > 0 && (
-                  <div className="divide-y divide-border border-t border-border pt-3 mb-3">
-                    {o.items.map((it, idx) => (
-                      <div key={idx} className="flex items-center gap-3 py-2 text-sm">
-                        {it.image && <img src={it.image} alt={it.name} className="w-10 h-12 object-cover rounded-lg" />}
-                        <span className="flex-1">{it.name}</span>
-                        <span className="text-stone text-xs">× {it.quantity}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Address */}
-                {o.address && (
-                  <p className="text-xs text-stone mb-2">
-                    {o.address.name} · {o.address.phone} · {o.address.street}, {o.address.city}
-                  </p>
-                )}
-
-                <div className="flex justify-between border-t border-border pt-3 text-sm">
-                  <span className="text-stone">Total</span>
-                  <span className="font-bold font-mono">{currency} {o.amount?.toLocaleString()}</span>
-                </div>
               </div>
-            );
-          })}
-        </div>
-      )}
+            )}
+
+            {/* Chapa transaction reference — proof of payment */}
+            {isChapa && open.txRef && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-stone">Chapa transaction ref:</span>
+                <CopyableRef value={open.txRef} />
+                <a
+                  href={`https://dashboard.chapa.co/transactions?search=${encodeURIComponent(open.txRef)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  Verify on Chapa →
+                </a>
+              </div>
+            )}
+
+            {/* Items */}
+            {Array.isArray(open.items) && open.items.length > 0 && (
+              <ul className="divide-y divide-border rounded-2xl border border-border">
+                {open.items.map((it, idx) => (
+                  <li key={idx} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    {it.image && <img src={it.image} alt={it.name} className="h-12 w-10 rounded-lg object-cover" />}
+                    <span className="flex-1 text-ink">{it.name}</span>
+                    <span className="text-xs text-stone">× {it.quantity}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/* Address */}
+            {open.address && (
+              <div className="rounded-2xl border border-border bg-white p-4 text-sm">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone">Delivery address</p>
+                <p className="font-medium text-ink">{open.address.name}</p>
+                <p className="text-stone">
+                  {open.address.phone} · {open.address.street}, {open.address.city}
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-between border-t border-border pt-3 text-sm">
+              <span className="text-stone">{open.paymentMethod}</span>
+              <span className="font-display text-lg font-semibold text-ink">{money(open.amount)}</span>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
