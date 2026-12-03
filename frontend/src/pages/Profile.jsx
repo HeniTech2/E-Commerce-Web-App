@@ -18,6 +18,7 @@ import {
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
 import { api, updateProfile, changePassword, getUnreadCount } from "../api";
+import { LIMITS, PASSWORD_HINT, cleanLine, emailError, nameError, normalizeEmail, passwordError } from "../lib/validate";
 import { cldImage } from "../lib/cloudinary";
 import AddressesTab from "../components/profile/AddressesTab";
 import PaymentMethodsTab from "../components/profile/PaymentMethodsTab";
@@ -118,9 +119,18 @@ const Profile = () => {
 
   const handleProfile = async (e) => {
     e.preventDefault();
+
+    const name = cleanLine(profileForm.name);
+    const email = normalizeEmail(profileForm.email);
+    const problem = nameError(name) || emailError(email);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
     setSavingProfile(true);
     try {
-      const data = await updateProfile(profileForm.name, profileForm.email);
+      const data = await updateProfile(name, email);
       if (data.success) {
         setUser(data.user);
         toast.success("Profile updated");
@@ -136,6 +146,11 @@ const Profile = () => {
 
   const handlePassword = async (e) => {
     e.preventDefault();
+    const problem = passwordError(passwordForm.newPassword);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     if (passwordForm.newPassword !== passwordForm.confirm) {
       toast.error("New passwords do not match");
       return;
@@ -351,6 +366,7 @@ const Profile = () => {
                       <input
                         id="pf-name"
                         required
+                        maxLength={LIMITS.name.max}
                         value={profileForm.name}
                         onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
                         placeholder="Full name"
@@ -365,6 +381,7 @@ const Profile = () => {
                         id="pf-email"
                         required
                         type="email"
+                        maxLength={LIMITS.email.max}
                         value={profileForm.email}
                         onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
                         placeholder="Email"
@@ -403,9 +420,11 @@ const Profile = () => {
                     type="password"
                     value={passwordForm.newPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                    maxLength={128}
                     placeholder="New password"
                     className="yuna-input"
                   />
+                  <p className="-mt-2 text-xs text-stone">{PASSWORD_HINT}</p>
                   <input
                     required
                     type="password"

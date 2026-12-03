@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { HiEye, HiEyeOff, HiArrowRight } from "react-icons/hi";
 import { resetPassword } from "../api";
+import { PASSWORD_HINT, passwordError } from "../lib/validate";
 import YunaLogo from "../components/YunaLogo";
 
 // NEW: choose a new password using the token from the emailed link.
@@ -19,7 +20,8 @@ const ResetPassword = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (password.length < 8) return toast.error("Password must be at least 8 characters");
+    const problem = passwordError(password);
+    if (problem) return toast.error(problem);
     if (password !== confirm) return toast.error("The two passwords do not match");
 
     setLoading(true);
@@ -61,7 +63,7 @@ const ResetPassword = () => {
         ) : (
           <>
             <h1 className="font-display text-3xl font-semibold text-ink">Choose a new password</h1>
-            <p className="mb-7 mt-1 text-sm text-stone">Use at least 8 characters.</p>
+            <p className="mb-7 mt-1 text-sm text-stone">{PASSWORD_HINT}</p>
 
             <form className="space-y-4" onSubmit={handleSubmit}>
               <div>
@@ -72,7 +74,7 @@ const ResetPassword = () => {
                   <input
                     id="reset-password"
                     required
-                    minLength={8}
+                    maxLength={128}
                     type={showPw ? "text" : "password"}
                     autoComplete="new-password"
                     placeholder="••••••••"

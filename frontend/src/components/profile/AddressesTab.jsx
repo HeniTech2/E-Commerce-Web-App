@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { HiOutlineLocationMarker, HiOutlinePencil, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import { getAddresses, saveAddress, setDefaultAddress, removeAddress } from "../../api";
+import { LIMITS, addressError, cleanLine } from "../../lib/validate";
 
 const emptyForm = (name = "") => ({ id: null, name, phone: "", street: "", city: "Addis Ababa", isDefault: false });
 
@@ -25,9 +26,22 @@ const AddressesTab = ({ defaultName }) => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+
+    const problem = addressError(form);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
     setSaving(true);
     try {
-      const d = await saveAddress({ ...form, id: form.id || undefined });
+      const d = await saveAddress({
+        ...form,
+        name: cleanLine(form.name),
+        street: cleanLine(form.street),
+        city: cleanLine(form.city),
+        id: form.id || undefined,
+      });
       if (d.success) {
         setAddresses(d.addresses);
         setForm(null);
@@ -81,19 +95,19 @@ const AddressesTab = ({ defaultName }) => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className={label} htmlFor="ad-name">Full name</label>
-              <input id="ad-name" required value={form.name} onChange={(e) => update("name", e.target.value)} className="yuna-input" placeholder="Full name" />
+              <input id="ad-name" required value={form.name} onChange={(e) => update("name", e.target.value)} maxLength={LIMITS.name.max} className="yuna-input" placeholder="Full name" />
             </div>
             <div>
               <label className={label} htmlFor="ad-phone">Phone</label>
-              <input id="ad-phone" required value={form.phone} onChange={(e) => update("phone", e.target.value)} className="yuna-input" placeholder="09xx xxx xxx" />
+              <input id="ad-phone" required value={form.phone} onChange={(e) => update("phone", e.target.value)} maxLength={20} inputMode="tel" className="yuna-input" placeholder="09xx xxx xxx" />
             </div>
             <div>
               <label className={label} htmlFor="ad-street">Street address / Kebele</label>
-              <input id="ad-street" required value={form.street} onChange={(e) => update("street", e.target.value)} className="yuna-input" placeholder="Street, area, house number" />
+              <input id="ad-street" required value={form.street} onChange={(e) => update("street", e.target.value)} maxLength={LIMITS.street.max} className="yuna-input" placeholder="Street, area, house number" />
             </div>
             <div>
               <label className={label} htmlFor="ad-city">City</label>
-              <input id="ad-city" required value={form.city} onChange={(e) => update("city", e.target.value)} className="yuna-input" placeholder="City" />
+              <input id="ad-city" required value={form.city} onChange={(e) => update("city", e.target.value)} maxLength={LIMITS.city.max} className="yuna-input" placeholder="City" />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm text-ink2">

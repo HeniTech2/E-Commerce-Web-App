@@ -8,6 +8,7 @@ import {
 } from "react-icons/hi";
 import { api } from "../api";
 import { YunaFlower } from "../components/YunaLogo";
+import { LIMITS, cleanLine, emailError, messageError, nameError, normalizeEmail } from "../lib/validate";
 
 // Edit these three lines with your real contact details.
 const CONTACT = {
@@ -29,12 +30,21 @@ const Contact = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const payload = { name: cleanLine(form.name), email: normalizeEmail(form.email), message: form.message.trim() };
+    const problem = nameError(payload.name) || emailError(payload.email) || messageError(payload.message);
+    if (problem) {
+      setStatus("error");
+      setErrorMsg(problem);
+      return;
+    }
+
     setStatus("loading");
     setErrorMsg("");
     try {
       const data = await api("/api/user/contact", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       if (data.success) {
         setStatus("success");
@@ -105,6 +115,7 @@ const Contact = () => {
           <input
             required
             placeholder="Your name"
+            maxLength={LIMITS.name.max}
             className="yuna-input"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -113,6 +124,7 @@ const Contact = () => {
             required
             type="email"
             placeholder="Email"
+            maxLength={LIMITS.email.max}
             className="yuna-input"
             value={form.email}
             onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
@@ -121,10 +133,14 @@ const Contact = () => {
             required
             placeholder="Message"
             rows={5}
+            maxLength={LIMITS.message.max}
             className="yuna-input"
             value={form.message}
             onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
           />
+          <p className="-mt-2 text-right text-xs text-stoneLight">
+            {form.message.length} / {LIMITS.message.max}
+          </p>
           <button type="submit" disabled={status === "loading"} className="btn-rose w-full !py-3.5 text-sm">
             {status === "loading" ? "Sending…" : "Send Message"}
             {status !== "loading" && <HiArrowRight />}
