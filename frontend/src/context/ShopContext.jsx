@@ -72,6 +72,20 @@ const readProductsCache = () => {
   }
 };
 
+// Drops lines with a quantity of 0 (older saved carts can contain them)
+const cleanCart = (raw) => {
+  const out = {};
+  for (const [id, sizes] of Object.entries(raw || {})) {
+    for (const [size, qty] of Object.entries(sizes || {})) {
+      if (Number(qty) > 0) {
+        if (!out[id]) out[id] = {};
+        out[id][size] = Number(qty);
+      }
+    }
+  }
+  return out;
+};
+
 const COUPON_KEY = "yuna_coupon";
 
 const readCoupon = () => {
@@ -123,7 +137,7 @@ export const ShopProvider = ({ children }) => {
     if (!userId) { setCart({}); return; }
     try {
       const data = await getCart(userId);
-      if (data.success) setCart(data.cartData || {});
+      if (data.success) setCart(cleanCart(data.cartData));
     } catch (e) {
       console.error("Failed to load cart", e);
     }
@@ -216,7 +230,7 @@ export const ShopProvider = ({ children }) => {
       const p = products.find((p) => p.id === id);
       return { id, size, qty, product: p };
     })
-  ).filter((item) => item.product);
+  ).filter((item) => item.product && item.qty > 0);
 
   // ── Orders ────────────────────────────────────────────────────
   const loadOrders = useCallback(async () => {

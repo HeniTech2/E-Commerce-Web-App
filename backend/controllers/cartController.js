@@ -36,8 +36,18 @@ const updateCart = async (req, res) => {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         let cartData = user.cartData || {};
 
-        if (!cartData[itemId]) cartData[itemId] = {};
-        cartData[itemId][size] = quantity;
+        const qty = Number(quantity);
+
+        if (!Number.isFinite(qty) || qty <= 0) {
+            // Removing an item: delete the line instead of saving a quantity of 0
+            if (cartData[itemId]) {
+                delete cartData[itemId][size];
+                if (Object.keys(cartData[itemId]).length === 0) delete cartData[itemId];
+            }
+        } else {
+            if (!cartData[itemId]) cartData[itemId] = {};
+            cartData[itemId][size] = qty;
+        }
 
         await prisma.user.update({ where: { id: userId }, data: { cartData } });
 
