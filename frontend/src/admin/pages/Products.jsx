@@ -1,6 +1,6 @@
-import { useContext, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ShopContext, currency } from "../../context/ShopContext";
+import { ShopContext } from "../../context/ShopContext";
 import { addProduct, updateProduct, removeProduct } from "../../api";
 import { parseCsv } from "../../lib/productMeta";
 import {
@@ -9,8 +9,22 @@ import {
   HiOutlinePencil,
   HiStar,
   HiPhotograph,
+  HiOutlineCube,
+  HiOutlineCheckCircle,
+  HiOutlineExclamation,
+  HiOutlineBan,
 } from "react-icons/hi";
 import { HiVideoCamera, HiXMark } from "react-icons/hi2";
+import {
+  PageHeader,
+  StatTile,
+  Pill,
+  Modal,
+  Field,
+  Empty,
+  SearchBox,
+  money,
+} from "../components/AdminUI";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -25,21 +39,12 @@ const ProductImage = ({ src, alt, className }) => {
   const resolved = resolveImage(src);
   if (!resolved || failed) {
     return (
-      <div
-        className={`${className} bg-surface border border-border rounded-lg flex items-center justify-center`}
-      >
+      <div className={`${className} flex items-center justify-center rounded-lg border border-border bg-blush`}>
         <HiPhotograph className="text-stoneLight" size={20} />
       </div>
     );
   }
-  return (
-    <img
-      src={resolved}
-      alt={alt}
-      className={className}
-      onError={() => setFailed(true)}
-    />
-  );
+  return <img src={resolved} alt={alt} className={className} onError={() => setFailed(true)} />;
 };
 
 const emptyForm = {
@@ -56,39 +61,57 @@ const emptyForm = {
   stock: "99",
 };
 
+const emptyImages = { image1: null, image2: null, image3: null, image4: null };
+
+const stockOf = (p) => p.stock ?? 99;
+
 const AdminProducts = () => {
   const { products, categories, reloadProducts } = useContext(ShopContext);
   const [mode, setMode] = useState(null); // null | "add" | "edit"
   const [editTarget, setEditTarget] = useState(null);
   const [form, setForm] = useState(emptyForm);
-  const [images, setImages] = useState({
-    image1: null,
-    image2: null,
-    image3: null,
-    image4: null,
-  });
-  const [previews, setPreviews] = useState({
-    image1: null,
-    image2: null,
-    image3: null,
-    image4: null,
-  });
+  const [images, setImages] = useState(emptyImages);
+  const [previews, setPreviews] = useState(emptyImages);
   const [video, setVideo] = useState(null);
   const [videoPreview, setVideoPreview] = useState(null);
   const [clearVideo, setClearVideo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(""); // "uploading" | "saving" | ""
+  const [q, setQ] = useState("");
+  const [catFilter, setCatFilter] = useState("all");
 
-  const inputClass =
-    "w-full border border-border bg-paper2 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
+  const categoryLabel = (id) => categories.find((c) => c.id === id)?.label || id;
 
-  const openAdd = () => {
-    setForm(emptyForm);
-    setImages({ image1: null, image2: null, image3: null, image4: null });
-    setPreviews({ image1: null, image2: null, image3: null, image4: null });
+  const stats = useMemo(
+    () => ({
+      total: products.length,
+      inStock: products.filter((p) => stockOf(p) > 5).length,
+      low: products.filter((p) => stockOf(p) > 0 && stockOf(p) <= 5).length,
+      out: products.filter((p) => stockOf(p) <= 0).length,
+    }),
+    [products]
+  );
+
+  const filtered = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return products.filter((p) => {
+      if (catFilter !== "all" && p.category !== catFilter) return false;
+      if (!term) return true;
+      return `${p.name} ${p.brand || ""} ${p.category}`.toLowerCase().includes(term);
+    });
+  }, [products, q, catFilter]);
+
+  const resetMedia = () => {
+    setImages(emptyImages);
+    setPreviews(emptyImages);
     setVideo(null);
     setVideoPreview(null);
     setClearVideo(false);
+  };
+
+  const openAdd = () => {
+    setForm(emptyForm);
+    resetMedia();
     setEditTarget(null);
     setMode("add");
   };
@@ -107,11 +130,7 @@ const AdminProducts = () => {
       bestseller: p.bestseller || false,
       stock: String(p.stock ?? 99),
     });
-    setImages({ image1: null, image2: null, image3: null, image4: null });
-    setPreviews({ image1: null, image2: null, image3: null, image4: null });
-    setVideo(null);
-    setVideoPreview(null);
-    setClearVideo(false);
+    resetMedia();
     setEditTarget(p);
     setMode("edit");
   };
@@ -126,9 +145,7 @@ const AdminProducts = () => {
     if (!file) return;
     // Warn if file is very large (>50 MB)
     if (file.size > 50 * 1024 * 1024) {
-      toast.warning(
-        "Video is large (>50 MB). Upload may take a while — please be patient."
-      );
+      toast.warning("Video is large (>50 MB). Upload may take a while — please be patient.");
     }
     setVideo(file);
     setVideoPreview(URL.createObjectURL(file));
@@ -220,407 +237,388 @@ const AdminProducts = () => {
       ? "Save changes"
       : "Add product";
 
+  const closeModal = () => {
+    if (!saving) setMode(null);
+  };
+
   return (
-    <div className="p-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="font-display text-3xl font-bold mb-1">Products</h1>
-          <p className="text-stone text-sm">{products.length} items</p>
-        </div>
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 bg-primary text-white rounded-xl px-5 py-3 text-sm font-semibold hover:bg-primaryDark transition-colors shadow-card"
-        >
+    <div className="p-4 md:p-8">
+      <PageHeader title="Products" subtitle={`${products.length} items in your catalogue`}>
+        <SearchBox value={q} onChange={setQ} placeholder="Search products…" />
+        <button type="button" onClick={openAdd} className="btn-rose !px-5 !py-2.5 text-sm">
           <HiOutlinePlus size={18} /> Add product
         </button>
+      </PageHeader>
+
+      <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatTile icon={HiOutlineCube} label="Total products" value={stats.total.toLocaleString()} />
+        <StatTile icon={HiOutlineCheckCircle} label="In stock" value={stats.inStock.toLocaleString()} />
+        <StatTile icon={HiOutlineExclamation} label="Low stock (5 or less)" value={stats.low.toLocaleString()} />
+        <StatTile icon={HiOutlineBan} label="Out of stock" value={stats.out.toLocaleString()} />
       </div>
 
-      {/* Table */}
-      <div className="bg-white border border-border rounded-2xl shadow-card overflow-x-auto">
-        <table className="w-full text-sm min-w-[640px]">
-          <thead>
-            <tr className="text-left text-stone text-xs uppercase tracking-wide border-b border-border">
-              <th className="py-3 px-4">Product</th>
-              <th>Category</th>
-              <th>Price</th>
-              <th>Stock</th>
-              <th>Bestseller</th>
-              <th className="text-right px-4">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id} className="border-b border-border/60">
-                <td className="py-3 px-4">
-                  <div className="flex items-center gap-3">
-                    <ProductImage
-                      src={p.image?.[0]}
-                      alt={p.name}
-                      className="w-10 h-12 object-cover rounded-lg"
-                    />
-                    <div>
-                      <span className="font-display font-medium">{p.name}</span>
-                      {p.video && (
-                        <span className="ml-2 text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-semibold">
-                          VIDEO
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td className="capitalize">{p.category}</td>
-                <td className="font-mono">
-                  {currency} {p.price?.toLocaleString()}
-                </td>
-                <td>
-                  <span
-                    className={`text-xs font-semibold px-2 py-1 rounded-full ${
-                      (p.stock ?? 99) <= 0
-                        ? "bg-red-50 text-danger"
-                        : (p.stock ?? 99) <= 5
-                        ? "bg-warning/10 text-warning"
-                        : "bg-success/10 text-success"
-                    }`}
-                  >
-                    {(p.stock ?? 99) <= 0
-                      ? "Out of stock"
-                      : `${p.stock ?? 99} left`}
-                  </span>
-                </td>
-                <td>
-                  {p.bestseller ? (
-                    <span className="flex items-center gap-1 text-warning">
-                      <HiStar size={14} /> Yes
-                    </span>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="text-right px-4">
-                  <div className="flex items-center justify-end gap-1">
-                    <button
-                      onClick={() => openEdit(p)}
-                      className="p-2 hover:text-primary transition-colors"
-                      aria-label="Edit"
-                    >
-                      <HiOutlinePencil size={16} />
-                    </button>
-                    <button
-                      onClick={() => remove(p.id, p.name)}
-                      className="p-2 hover:text-danger transition-colors"
-                      aria-label="Delete"
-                    >
-                      <HiOutlineTrash size={16} />
-                    </button>
-                  </div>
-                </td>
+      {categories.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {[{ id: "all", label: "All" }, ...categories].map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setCatFilter(c.id)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                catFilter === c.id
+                  ? "border-primary bg-primary text-white shadow-soft"
+                  : "border-border bg-white text-ink2 hover:border-primary/40"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <Empty>{products.length === 0 ? "No products yet — add your first one." : "No products match your filters."}</Empty>
+      ) : (
+        <div className="adm-card overflow-x-auto">
+          <table className="w-full min-w-[720px]">
+            <thead>
+              <tr>
+                <th className="adm-th">Product</th>
+                <th className="adm-th">Category</th>
+                <th className="adm-th">Price</th>
+                <th className="adm-th">Stock</th>
+                <th className="adm-th">Bestseller</th>
+                <th className="adm-th text-right">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {filtered.map((p) => {
+                const stock = stockOf(p);
+                return (
+                  <tr key={p.id} className="hover:bg-blush/60">
+                    <td className="adm-td">
+                      <div className="flex items-center gap-3">
+                        <ProductImage src={p.image?.[0]} alt={p.name} className="h-12 w-10 rounded-lg object-cover" />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-ink">
+                            {p.name}
+                            {p.video && (
+                              <span className="ml-2 rounded bg-primaryLight px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                VIDEO
+                              </span>
+                            )}
+                          </p>
+                          {p.brand && <p className="truncate text-xs text-stone">{p.brand}</p>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="adm-td capitalize text-ink2">{categoryLabel(p.category)}</td>
+                    <td className="adm-td">
+                      <p className="font-semibold text-ink">{money(p.price)}</p>
+                      {p.oldPrice > p.price && <p className="text-xs text-stone line-through">{money(p.oldPrice)}</p>}
+                    </td>
+                    <td className="adm-td">
+                      <Pill tone={stock <= 0 ? "red" : stock <= 5 ? "amber" : "green"}>
+                        {stock <= 0 ? "Out of stock" : `${stock} left`}
+                      </Pill>
+                    </td>
+                    <td className="adm-td">
+                      {p.bestseller ? (
+                        <span className="flex items-center gap-1 text-warning">
+                          <HiStar size={14} /> Yes
+                        </span>
+                      ) : (
+                        <span className="text-stoneLight">—</span>
+                      )}
+                    </td>
+                    <td className="adm-td">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(p)}
+                          className="rounded-lg p-2 text-stone transition-colors hover:bg-primaryLight hover:text-primary"
+                          aria-label="Edit"
+                        >
+                          <HiOutlinePencil size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(p.id, p.name)}
+                          className="rounded-lg p-2 text-stone transition-colors hover:bg-danger/10 hover:text-danger"
+                          aria-label="Delete"
+                        >
+                          <HiOutlineTrash size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* ── Add / Edit Modal ── */}
-      {mode && (
-        <div className="fixed inset-0 bg-ink/40 flex items-center justify-center p-4 z-50">
-          <form
-            onSubmit={save}
-            className="bg-white w-full max-w-md rounded-2xl shadow-dropdown p-6 overflow-y-auto max-h-[90vh]"
-          >
-            <h2 className="font-display text-xl font-bold mb-4">
-              {mode === "edit" ? "Edit product" : "New product"}
-            </h2>
+      <Modal
+        open={!!mode}
+        onClose={closeModal}
+        title={mode === "edit" ? "Edit product" : "New product"}
+        wide
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={closeModal}
+              disabled={saving}
+              className="btn-outline-rose !px-5 !py-2.5 text-sm disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button type="submit" form="product-form" disabled={saving} className="btn-rose !px-6 !py-2.5 text-sm">
+              {saving && (
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              )}
+              {savingLabel}
+            </button>
+          </>
+        }
+      >
+        <form id="product-form" onSubmit={save} className="space-y-4">
+          <Field label="Product name">
+            <input
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Floral Dress"
+              className="yuna-input"
+            />
+          </Field>
 
-            <div className="space-y-3">
-              {/* Name */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Price (ETB)">
               <input
                 required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Product name"
-                className={inputClass}
+                type="number"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                placeholder="Price"
+                className="yuna-input"
               />
+            </Field>
+            <Field label="Stock quantity">
+              <input
+                type="number"
+                min="0"
+                value={form.stock}
+                onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                placeholder="Stock"
+                className="yuna-input"
+              />
+            </Field>
+          </div>
 
-              {/* Price + Stock */}
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  required
-                  type="number"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  placeholder="Price (ETB)"
-                  className={inputClass}
-                />
-                <input
-                  type="number"
-                  min="0"
-                  value={form.stock}
-                  onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                  placeholder="Stock qty"
-                  className={inputClass}
-                />
-              </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Old price (optional)" hint="Shows the % OFF badge">
+              <input
+                type="number"
+                min="0"
+                value={form.oldPrice}
+                onChange={(e) => setForm({ ...form, oldPrice: e.target.value })}
+                placeholder="Old price"
+                className="yuna-input"
+              />
+            </Field>
+            <Field label="Brand (optional)">
+              <input
+                value={form.brand}
+                onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                placeholder="Brand"
+                className="yuna-input"
+              />
+            </Field>
+          </div>
 
-              {/* Old price + Brand */}
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="number"
-                  min="0"
-                  value={form.oldPrice}
-                  onChange={(e) => setForm({ ...form, oldPrice: e.target.value })}
-                  placeholder="Old price (optional, for % OFF)"
-                  className={inputClass}
-                />
-                <input
-                  value={form.brand}
-                  onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                  placeholder="Brand (optional)"
-                  className={inputClass}
-                />
-              </div>
-
-              {/* Sizes + Colours */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Sizes" hint="Comma separated, e.g. S, M, L">
               <input
                 value={form.sizesText}
                 onChange={(e) => setForm({ ...form, sizesText: e.target.value })}
-                placeholder="Sizes, comma separated (e.g. S, M, L)"
-                className={inputClass}
+                placeholder="S, M, L"
+                className="yuna-input"
               />
+            </Field>
+            <Field label="Colours" hint="Comma separated, e.g. Pink, Blue, #C85A7C">
               <input
                 value={form.colorsText}
                 onChange={(e) => setForm({ ...form, colorsText: e.target.value })}
-                placeholder="Colours, comma separated (e.g. Pink, Blue, #C85A7C)"
-                className={inputClass}
+                placeholder="Pink, Blue"
+                className="yuna-input"
               />
+            </Field>
+          </div>
 
-              {/* Category */}
-              <select
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className={inputClass}
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+          <Field label="Category">
+            <select
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className="yuna-input"
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-              {/* Description */}
-              <textarea
-                value={form.description}
-                onChange={(e) =>
-                  setForm({ ...form, description: e.target.value })
-                }
-                placeholder="Description"
-                rows={3}
-                className={inputClass}
-              />
+          <Field label="Description">
+            <textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Describe the product"
+              rows={3}
+              className="yuna-input"
+            />
+          </Field>
 
-              {/* Bestseller */}
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.bestseller}
-                  onChange={(e) =>
-                    setForm({ ...form, bestseller: e.target.checked })
-                  }
-                />
-                Mark as bestseller
-              </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink2">
+            <input
+              type="checkbox"
+              checked={form.bestseller}
+              onChange={(e) => setForm({ ...form, bestseller: e.target.checked })}
+              className="h-4 w-4 accent-primary"
+            />
+            Mark as bestseller
+          </label>
 
-              {/* ── Images ── */}
-              <div>
-                <p className="text-xs text-stone mb-1">
-                  {mode === "edit"
-                    ? "New images (leave empty to keep current)"
-                    : "Product images (up to 4)"}
-                </p>
-                {mode === "edit" && existingImages.length > 0 && (
-                  <div className="flex gap-2 mb-2">
-                    {existingImages.map((img, i) => (
-                      <div
-                        key={i}
-                        className="w-14 h-16 rounded-lg overflow-hidden border border-border"
-                      >
-                        <ProductImage
-                          src={img}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ))}
-                    <p className="text-xs text-stone self-center ml-1">
-                      Current images
-                    </p>
+          {/* ── Images ── */}
+          <div>
+            <p className="mb-1 text-xs font-semibold text-ink2">
+              {mode === "edit" ? "New images (leave empty to keep current)" : "Product images (up to 4)"}
+            </p>
+            {mode === "edit" && existingImages.length > 0 && (
+              <div className="mb-2 flex gap-2">
+                {existingImages.map((img, i) => (
+                  <div key={i} className="h-16 w-14 overflow-hidden rounded-lg border border-border">
+                    <ProductImage src={img} alt="" className="h-full w-full object-cover" />
                   </div>
-                )}
-                <div className="grid grid-cols-4 gap-2">
-                  {["image1", "image2", "image3", "image4"].map((key) => (
-                    <label
-                      key={key}
-                      className="aspect-square border-2 border-dashed border-border rounded-xl flex items-center justify-center cursor-pointer hover:border-primary/60 transition-colors overflow-hidden relative group"
-                    >
-                      {previews[key] ? (
-                        <>
-                          <img
-                            src={previews[key]}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <span className="text-white text-xs font-semibold">
-                              Change
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex flex-col items-center gap-1">
-                          <HiPhotograph className="text-stoneLight" size={20} />
-                          <span className="text-stone text-[10px]">Upload</span>
-                        </div>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleImageChange(key, e.target.files[0])
-                        }
-                      />
-                    </label>
-                  ))}
+                ))}
+                <p className="ml-1 self-center text-xs text-stone">Current images</p>
+              </div>
+            )}
+            <div className="grid grid-cols-4 gap-2">
+              {["image1", "image2", "image3", "image4"].map((key) => (
+                <label
+                  key={key}
+                  className="group relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-blush transition-colors hover:border-primary/60"
+                >
+                  {previews[key] ? (
+                    <>
+                      <img src={previews[key]} alt="" className="h-full w-full object-cover" />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
+                        <span className="text-xs font-semibold text-white">Change</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1">
+                      <HiPhotograph className="text-stoneLight" size={20} />
+                      <span className="text-[10px] text-stone">Upload</span>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageChange(key, e.target.files[0])}
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Video ── */}
+          <div>
+            <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-ink2">
+              <HiVideoCamera size={13} /> Product video (optional — mp4, mov, webm)
+            </p>
+
+            {/* Existing video in edit mode */}
+            {mode === "edit" && existingVideo && !clearVideo && !videoPreview && (
+              <div className="relative mb-2 overflow-hidden rounded-xl border border-border">
+                <video src={existingVideo} className="max-h-36 w-full object-cover" muted playsInline preload="metadata" />
+                <div className="absolute right-2 top-2 flex items-center gap-1">
+                  <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    Current video
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeVideoSelection}
+                    className="rounded-full bg-danger p-1 text-white transition-colors hover:bg-red-700"
+                  >
+                    <HiXMark size={12} />
+                  </button>
                 </div>
               </div>
+            )}
 
-              {/* ── Video ── */}
-              <div>
-                <p className="text-xs text-stone mb-1 flex items-center gap-1">
-                  <HiVideoCamera size={13} /> Product video (optional — mp4,
-                  mov, webm)
-                </p>
-
-                {/* Existing video in edit mode */}
-                {mode === "edit" &&
-                  existingVideo &&
-                  !clearVideo &&
-                  !videoPreview && (
-                    <div className="relative rounded-xl overflow-hidden border border-border mb-2">
-                      <video
-                        src={existingVideo}
-                        className="w-full max-h-36 object-cover"
-                        muted
-                        playsInline
-                        preload="metadata"
-                      />
-                      <div className="absolute top-2 right-2 flex gap-1 items-center">
-                        <span className="bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-full font-semibold">
-                          Current video
-                        </span>
-                        <button
-                          type="button"
-                          onClick={removeVideoSelection}
-                          className="bg-danger text-white rounded-full p-1 hover:bg-red-700 transition-colors"
-                        >
-                          <HiXMark size={12} />
-                        </button>
-                      </div>
-                    </div>
+            {/* New video preview */}
+            {videoPreview && (
+              <div className="relative mb-2 overflow-hidden rounded-xl border border-primary">
+                <video src={videoPreview} className="max-h-36 w-full object-cover" muted playsInline preload="metadata" />
+                <div className="absolute right-2 top-2 flex items-center gap-1">
+                  {video && (
+                    <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      {(video.size / (1024 * 1024)).toFixed(1)} MB
+                    </span>
                   )}
-
-                {/* New video preview */}
-                {videoPreview && (
-                  <div className="relative rounded-xl overflow-hidden border border-primary mb-2">
-                    <video
-                      src={videoPreview}
-                      className="w-full max-h-36 object-cover"
-                      muted
-                      playsInline
-                      preload="metadata"
-                    />
-                    <div className="absolute top-2 right-2 flex gap-1 items-center">
-                      {video && (
-                        <span className="bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-full font-semibold">
-                          {(video.size / (1024 * 1024)).toFixed(1)} MB
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={removeVideoSelection}
-                        className="bg-danger text-white rounded-full p-1 hover:bg-red-700 transition-colors"
-                      >
-                        <HiXMark size={12} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Upload button — shown when no video selected yet */}
-                {!videoPreview &&
-                  !(mode === "edit" && existingVideo && !clearVideo) && (
-                    <label className="flex items-center gap-2 border-2 border-dashed border-border rounded-xl px-4 py-3 cursor-pointer hover:border-primary/60 transition-colors text-sm text-stone">
-                      <HiVideoCamera size={18} className="text-stoneLight" />
-                      <span>Click to upload video</span>
-                      <input
-                        type="file"
-                        accept="video/*"
-                        className="hidden"
-                        onChange={(e) => handleVideoChange(e.target.files[0])}
-                      />
-                    </label>
-                  )}
-
-                {/* Replace link — shown when existing video is visible */}
-                {mode === "edit" &&
-                  existingVideo &&
-                  !clearVideo &&
-                  !videoPreview && (
-                    <label className="mt-1 flex items-center gap-1 text-xs text-primary cursor-pointer hover:underline">
-                      <HiVideoCamera size={13} /> Upload new video to replace
-                      <input
-                        type="file"
-                        accept="video/*"
-                        className="hidden"
-                        onChange={(e) => handleVideoChange(e.target.files[0])}
-                      />
-                    </label>
-                  )}
-
-                {/* Upload size hint */}
-                {video && (
-                  <p className="text-[10px] text-stone mt-1">
-                    ⏳ Large videos may take 15–60 seconds to upload to
-                    Cloudinary. Please wait after clicking save.
-                  </p>
-                )}
+                  <button
+                    type="button"
+                    onClick={removeVideoSelection}
+                    className="rounded-full bg-danger p-1 text-white transition-colors hover:bg-red-700"
+                  >
+                    <HiXMark size={12} />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Footer buttons */}
-            <div className="flex gap-3 mt-5">
-              <button
-                type="button"
-                onClick={() => setMode(null)}
-                disabled={saving}
-                className="border border-border rounded-xl px-5 py-2.5 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 bg-primary text-white rounded-xl px-5 py-2.5 text-sm font-semibold hover:bg-primaryDark transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
-              >
-                {saving && (
-                  <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                )}
-                {savingLabel}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            {/* Upload button — shown when no video selected yet */}
+            {!videoPreview && !(mode === "edit" && existingVideo && !clearVideo) && (
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-dashed border-border bg-blush px-4 py-3 text-sm text-stone transition-colors hover:border-primary/60">
+                <HiVideoCamera size={18} className="text-stoneLight" />
+                <span>Click to upload video</span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => handleVideoChange(e.target.files[0])}
+                />
+              </label>
+            )}
+
+            {/* Replace link — shown when existing video is visible */}
+            {mode === "edit" && existingVideo && !clearVideo && !videoPreview && (
+              <label className="mt-1 flex cursor-pointer items-center gap-1 text-xs text-primary hover:underline">
+                <HiVideoCamera size={13} /> Upload new video to replace
+                <input
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => handleVideoChange(e.target.files[0])}
+                />
+              </label>
+            )}
+
+            {/* Upload size hint */}
+            {video && (
+              <p className="mt-1 text-[10px] text-stone">
+                ⏳ Large videos may take 15–60 seconds to upload to Cloudinary. Please wait after clicking save.
+              </p>
+            )}
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
