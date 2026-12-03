@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
-import { useTheme, AVAILABLE_FONTS, DEFAULT_THEME } from "../context/ThemeContext";
+import { useTheme, AVAILABLE_FONTS } from "../context/ThemeContext";
 import { getAdminToken } from "../../lib/tokens";
+import { PageHeader, Toggle } from "../components/AdminUI";
 import {
   HiOutlineColorSwatch,
   HiOutlinePhotograph,
@@ -34,37 +35,31 @@ const IMAGE_KEYS = new Set([
 // ── Reusable sub-components ───────────────────────────────────────────────────
 
 const Section = ({ icon: Icon, title, subtitle, children }) => (
-  <div
-    className="rounded-2xl border p-6 mb-6"
-    style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}
-  >
-    <div className="flex items-center gap-3 mb-5">
-      <div className="relative w-9 h-9 flex-shrink-0">
-        <div
-          className="w-9 h-9 rounded-xl"
-          style={{ background: "var(--admin-primary)", opacity: 0.15 }}
-        />
-        <div className="absolute inset-0 flex items-center justify-center">
-          <Icon size={18} style={{ color: "var(--admin-primary)" }} />
-        </div>
-      </div>
+  <section className="adm-card mb-6 p-5 md:p-6">
+    <div className="mb-5 flex items-center gap-3">
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+        style={{ background: "color-mix(in srgb, var(--admin-primary) 14%, white)", color: "var(--admin-primary)" }}
+      >
+        <Icon size={20} />
+      </span>
       <div>
-        <h2 className="font-semibold text-base">{title}</h2>
-        {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+        <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-xs text-stone">{subtitle}</p>}
       </div>
     </div>
     {children}
-  </div>
+  </section>
 );
 
 const ColorRow = ({ label, value, onChange }) => (
-  <div className="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
-    <span className="text-sm text-slate-600">{label}</span>
+  <div className="flex items-center justify-between border-b border-border/60 py-3 last:border-0">
+    <span className="text-sm text-ink2">{label}</span>
     <div className="flex items-center gap-3">
-      <span className="text-xs font-mono text-slate-400">{value}</span>
+      <span className="font-mono text-xs uppercase text-stone">{value}</span>
       <label className="cursor-pointer">
         <div
-          className="w-9 h-9 rounded-xl border-2 border-white shadow-md transition-transform hover:scale-110"
+          className="h-9 w-9 rounded-xl border-2 border-white shadow-soft transition-transform hover:scale-110"
           style={{ background: value }}
         />
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="sr-only" />
@@ -75,9 +70,9 @@ const ColorRow = ({ label, value, onChange }) => (
 
 const Field = ({ label, hint, children }) => (
   <div>
-    <label className="text-sm font-medium text-slate-700 block mb-1.5">{label}</label>
+    <p className="mb-1.5 text-xs font-semibold text-ink2">{label}</p>
     {children}
-    {hint && <p className="text-xs text-slate-400 mt-1">{hint}</p>}
+    {hint && <p className="mt-1 text-[11px] text-stone">{hint}</p>}
   </div>
 );
 
@@ -86,7 +81,7 @@ const Input = ({ value, onChange, placeholder }) => (
     value={value ?? ""}
     onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder}
-    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+    className="yuna-input text-sm"
   />
 );
 
@@ -96,7 +91,7 @@ const Textarea = ({ value, onChange, placeholder, rows = 3 }) => (
     onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder}
     rows={rows}
-    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"
+    className="yuna-input resize-none text-sm"
   />
 );
 
@@ -105,23 +100,24 @@ const ImageUploadBox = ({ label, hint, value, uploading, onUpload, onRemove }) =
   return (
     <div>
       {value ? (
-        <div className="relative rounded-xl overflow-hidden mb-3 h-32">
-          <img src={value} alt={label} className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-            <span className="text-white text-xs font-medium">{label}</span>
+        <div className="relative mb-3 h-32 overflow-hidden rounded-2xl border border-border">
+          <img src={value} alt={label} className="h-full w-full object-cover" />
+          <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+            <span className="text-xs font-medium text-white">{label}</span>
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border-2 border-dashed border-slate-200 h-32 flex flex-col items-center justify-center text-slate-400 text-sm mb-3 gap-1">
-          <HiOutlinePhotograph size={24} />
+        <div className="mb-3 flex h-32 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-border bg-blush text-sm text-stone">
+          <HiOutlinePhotograph size={24} className="text-stoneLight" />
           <span>No image set</span>
         </div>
       )}
-      <div className="flex gap-3 flex-wrap">
+      <div className="flex flex-wrap gap-3">
         <button
+          type="button"
           onClick={() => ref.current?.click()}
           disabled={uploading}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
+          className="btn-outline-rose !px-4 !py-2 text-sm disabled:opacity-50"
         >
           <HiOutlineUpload size={15} />
           {uploading ? "Uploading..." : "Upload image"}
@@ -135,28 +131,29 @@ const ImageUploadBox = ({ label, hint, value, uploading, onUpload, onRemove }) =
         />
         {value && (
           <button
+            type="button"
             onClick={onRemove}
-            className="px-4 py-2 rounded-xl border border-red-200 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
+            className="rounded-full border border-danger/30 px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/10"
           >
             Remove
           </button>
         )}
       </div>
-      {hint && <p className="text-xs text-slate-400 mt-2">{hint}</p>}
+      {hint && <p className="mt-2 text-[11px] text-stone">{hint}</p>}
     </div>
   );
 };
 
 // ── Section BG editor (image + color for one section) ────────────────────────
 const SectionBgEditor = ({ label, bgKey, colorKey, theme, handle, uploadFile, uploading }) => (
-  <div className="border border-slate-100 rounded-2xl p-4 mb-4">
-    <p className="text-sm font-semibold text-slate-700 mb-3">{label}</p>
+  <div className="mb-4 rounded-2xl border border-border bg-blush/50 p-4">
+    <p className="mb-3 font-display text-base font-semibold text-ink">{label}</p>
     <div className="mb-3">
-      <p className="text-xs font-medium text-slate-600 mb-2">Background color</p>
+      <p className="mb-2 text-xs font-semibold text-ink2">Background color</p>
       <div className="flex items-center gap-3">
         <label className="cursor-pointer">
           <div
-            className="w-9 h-9 rounded-xl border-2 border-white shadow-md transition-transform hover:scale-110"
+            className="h-9 w-9 rounded-xl border-2 border-white shadow-soft transition-transform hover:scale-110"
             style={{ background: theme[colorKey] || "#ffffff" }}
           />
           <input
@@ -166,9 +163,9 @@ const SectionBgEditor = ({ label, bgKey, colorKey, theme, handle, uploadFile, up
             className="sr-only"
           />
         </label>
-        <span className="text-xs font-mono text-slate-400">{theme[colorKey] || "#ffffff"}</span>
+        <span className="font-mono text-xs uppercase text-stone">{theme[colorKey] || "#ffffff"}</span>
         {theme[colorKey] && (
-          <button onClick={() => handle(colorKey)("")} className="text-xs text-red-400 hover:text-red-600">
+          <button type="button" onClick={() => handle(colorKey)("")} className="text-xs text-danger hover:underline">
             ✕ Clear
           </button>
         )}
@@ -183,6 +180,36 @@ const SectionBgEditor = ({ label, bgKey, colorKey, theme, handle, uploadFile, up
         onRemove={() => handle(bgKey)("")}
       />
     </Field>
+  </div>
+);
+
+const Slider = ({ min, max, step, value, onChange }) => (
+  <input
+    type="range"
+    min={min}
+    max={max}
+    step={step}
+    value={value}
+    onChange={onChange}
+    className="w-full"
+    style={{ accentColor: "var(--admin-primary)" }}
+  />
+);
+
+const FontSelect = ({ value, onChange }) => (
+  <select value={value} onChange={(e) => onChange(e.target.value)} className="yuna-input text-sm">
+    {AVAILABLE_FONTS.map((f) => (
+      <option key={f} value={f}>
+        {f}
+      </option>
+    ))}
+  </select>
+);
+
+const PreviewCard = ({ title, children }) => (
+  <div className="adm-card p-5">
+    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone">{title}</p>
+    {children}
   </div>
 );
 
@@ -245,44 +272,36 @@ const Settings = () => {
   };
 
   return (
-    <div className="min-h-screen p-8" style={{ background: "var(--admin-dash-bg)" }}>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold font-display">Appearance Settings</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Customize your admin panel and storefront — changes apply instantly.
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <button
-            onClick={resetTheme}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            <HiOutlineRefresh size={16} /> Reset defaults
-          </button>
-          <button
-            onClick={handleSaveAll}
-            className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white transition-all"
-            style={{ background: "var(--admin-primary)" }}
-          >
-            {saved ? <><HiOutlineCheck size={16} /> Saved!</> : "Save settings"}
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen p-4 md:p-8" style={{ background: "var(--admin-dash-bg)" }}>
+      <PageHeader
+        title="Appearance Settings"
+        subtitle="Customize your admin panel and storefront — changes apply instantly."
+      >
+        <button type="button" onClick={resetTheme} className="btn-outline-rose !px-4 !py-2 text-sm">
+          <HiOutlineRefresh size={16} /> Reset defaults
+        </button>
+        <button type="button" onClick={handleSaveAll} className="btn-rose !px-5 !py-2 text-sm">
+          {saved ? (
+            <>
+              <HiOutlineCheck size={16} /> Saved!
+            </>
+          ) : (
+            "Save settings"
+          )}
+        </button>
+      </PageHeader>
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-8 bg-slate-100 p-1 rounded-xl w-fit">
+      <div className="mb-8 flex w-fit gap-1 rounded-full border border-border bg-white p-1 shadow-card">
         {TABS.map((t) => (
           <button
             key={t.id}
+            type="button"
             onClick={() => setTab(t.id)}
-            className="px-5 py-2 rounded-lg text-sm font-medium transition-all"
-            style={
-              tab === t.id
-                ? { background: "var(--admin-primary)", color: "#fff" }
-                : { color: "#64748B" }
-            }
+            className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
+              tab === t.id ? "text-white shadow-soft" : "text-stone hover:text-primary"
+            }`}
+            style={tab === t.id ? { background: "var(--admin-primary)" } : undefined}
           >
             {t.label}
           </button>
@@ -293,7 +312,7 @@ const Settings = () => {
           ADMIN PANEL TAB
       ══════════════════════════════════════════════════════════ */}
       {tab === "admin" && (
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid gap-6 lg:grid-cols-2">
           {/* LEFT */}
           <div>
             <Section icon={HiOutlineCog} title="Brand & Identity">
@@ -305,18 +324,23 @@ const Settings = () => {
                   <Input value={theme.welcomeMsg} onChange={handle("welcomeMsg")} placeholder="Welcome back 👋" />
                 </Field>
                 <Field label="Logo">
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
                     {theme.logoUrl ? (
-                      <img src={theme.logoUrl} alt="logo" className="w-14 h-14 rounded-xl object-contain border border-slate-200 bg-slate-50" />
+                      <img
+                        src={theme.logoUrl}
+                        alt="logo"
+                        className="h-14 w-14 rounded-2xl border border-border bg-blush object-contain"
+                      />
                     ) : (
-                      <div className="w-14 h-14 rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-xs">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-dashed border-border bg-blush text-xs text-stone">
                         No logo
                       </div>
                     )}
                     <button
+                      type="button"
                       onClick={() => logoRef.current?.click()}
                       disabled={uploading}
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                      className="btn-outline-rose !px-4 !py-2 text-sm disabled:opacity-50"
                     >
                       <HiOutlineUpload size={15} />
                       {uploading ? "Uploading..." : "Upload logo"}
@@ -329,7 +353,7 @@ const Settings = () => {
                       onChange={(e) => e.target.files[0] && uploadFile(e.target.files[0], "logoUrl")}
                     />
                     {theme.logoUrl && (
-                      <button onClick={() => handle("logoUrl")("")} className="text-xs text-red-500 hover:text-red-700">
+                      <button type="button" onClick={() => handle("logoUrl")("")} className="text-xs text-danger hover:underline">
                         Remove
                       </button>
                     )}
@@ -350,43 +374,27 @@ const Settings = () => {
             <Section icon={HiOutlineAdjustments} title="Typography">
               <div className="space-y-5">
                 <Field label="Font family">
-                  <select
-                    value={theme.fontFamily}
-                    onChange={(e) => handle("fontFamily")(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none bg-white"
-                  >
-                    {AVAILABLE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                  </select>
-                  <p className="mt-2 text-base" style={{ fontFamily: theme.fontFamily }}>
+                  <FontSelect value={theme.fontFamily} onChange={handle("fontFamily")} />
+                  <p className="mt-2 text-base text-ink" style={{ fontFamily: theme.fontFamily }}>
                     Preview: The quick brown fox jumps over the lazy dog.
                   </p>
                 </Field>
                 <Field label={`Base font size: ${theme.fontSize}px`}>
-                  <input
-                    type="range" min="12" max="18" step="1"
-                    value={theme.fontSize}
-                    onChange={(e) => handle("fontSize")(e.target.value)}
-                    className="w-full"
-                    style={{ accentColor: "var(--admin-primary)" }}
-                  />
-                  <div className="flex justify-between text-xs text-slate-400 mt-1">
-                    <span>12px (Small)</span><span>18px (Large)</span>
+                  <Slider min="12" max="18" step="1" value={theme.fontSize} onChange={(e) => handle("fontSize")(e.target.value)} />
+                  <div className="mt-1 flex justify-between text-[11px] text-stone">
+                    <span>12px (Small)</span>
+                    <span>18px (Large)</span>
                   </div>
                 </Field>
                 <Field label={`Border radius: ${theme.borderRadius}px`}>
-                  <input
-                    type="range" min="0" max="24" step="2"
-                    value={theme.borderRadius}
-                    onChange={(e) => handle("borderRadius")(e.target.value)}
-                    className="w-full"
-                    style={{ accentColor: "var(--admin-primary)" }}
-                  />
-                  <div className="flex gap-3 mt-2">
+                  <Slider min="0" max="24" step="2" value={theme.borderRadius} onChange={(e) => handle("borderRadius")(e.target.value)} />
+                  <div className="mt-2 flex gap-3">
                     {[0, 6, 12, 24].map((r) => (
                       <button
                         key={r}
+                        type="button"
                         onClick={() => handle("borderRadius")(String(r))}
-                        className="w-12 h-8 border-2 text-xs transition-all"
+                        className="h-8 w-12 border-2 text-xs transition-all"
                         style={{
                           borderRadius: `${r}px`,
                           borderColor: String(theme.borderRadius) === String(r) ? "var(--admin-primary)" : "#F6D9E3",
@@ -415,16 +423,20 @@ const Settings = () => {
                   onRemove={() => handle("storefrontBgUrl")("")}
                 />
                 {theme.storefrontBgUrl && (
-                  <Field label={`Overlay opacity: ${Math.round((theme.storefrontBgOverlay ?? 0.35) * 100)}%`} hint="White overlay so text stays readable">
-                    <input
-                      type="range" min="0" max="0.9" step="0.05"
+                  <Field
+                    label={`Overlay opacity: ${Math.round((theme.storefrontBgOverlay ?? 0.35) * 100)}%`}
+                    hint="White overlay so text stays readable"
+                  >
+                    <Slider
+                      min="0"
+                      max="0.9"
+                      step="0.05"
                       value={theme.storefrontBgOverlay ?? 0.35}
                       onChange={(e) => handle("storefrontBgOverlay")(parseFloat(e.target.value))}
-                      className="w-full"
-                      style={{ accentColor: "var(--admin-primary)" }}
                     />
-                    <div className="flex justify-between text-xs text-slate-400 mt-1">
-                      <span>0% (full image)</span><span>90% (almost white)</span>
+                    <div className="mt-1 flex justify-between text-[11px] text-stone">
+                      <span>0% (full image)</span>
+                      <span>90% (almost white)</span>
                     </div>
                   </Field>
                 )}
@@ -443,44 +455,53 @@ const Settings = () => {
             </Section>
 
             {/* Live preview */}
-            <div className="rounded-2xl border p-5" style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Live preview</p>
-              <div className="rounded-xl overflow-hidden mb-3" style={{ height: 120, position: "relative" }}>
+            <PreviewCard title="Live preview">
+              <div className="relative mb-3 overflow-hidden rounded-2xl" style={{ height: 120 }}>
                 {theme.storefrontBgUrl ? (
                   <>
-                    <img src={theme.storefrontBgUrl} alt="bg" className="w-full h-full object-cover" />
+                    <img src={theme.storefrontBgUrl} alt="bg" className="h-full w-full object-cover" />
                     <div className="absolute inset-0" style={{ background: `rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35})` }} />
                   </>
                 ) : (
-                  <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-400 text-xs">No storefront background</div>
+                  <div className="flex h-full w-full items-center justify-center bg-blush text-xs text-stone">
+                    No storefront background
+                  </div>
                 )}
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="text-center">
-                    <p className="font-bold text-sm" style={{ fontFamily: theme.fontFamily }}>{theme.brandName}</p>
-                    <p className="text-xs text-slate-500">Your storefront</p>
+                    <p className="text-sm font-bold text-ink" style={{ fontFamily: theme.fontFamily }}>
+                      {theme.brandName}
+                    </p>
+                    <p className="text-xs text-stone">Your storefront</p>
                   </div>
                 </div>
               </div>
-              <div className="rounded-xl p-4" style={{ background: "var(--admin-sidebar-bg)", borderRadius: "var(--admin-radius)" }}>
-                <div className="flex items-center gap-2 mb-2">
+              <div className="p-4" style={{ background: "var(--admin-sidebar-bg)", borderRadius: "var(--admin-radius)" }}>
+                <div className="mb-2 flex items-center gap-2">
                   {theme.logoUrl ? (
-                    <img src={theme.logoUrl} alt="logo" className="w-6 h-6 rounded-lg object-contain" />
+                    <img src={theme.logoUrl} alt="logo" className="h-6 w-6 rounded-lg object-contain" />
                   ) : (
-                    <div className="w-6 h-6 rounded-lg flex items-center justify-center text-white text-xs font-bold" style={{ background: "var(--admin-primary)" }}>
+                    <div
+                      className="flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold text-white"
+                      style={{ background: "var(--admin-primary)" }}
+                    >
                       {theme.brandName?.charAt(0) || "Y"}
                     </div>
                   )}
-                  <span className="font-bold text-xs" style={{ color: "var(--admin-sidebar-text)", fontFamily: "var(--admin-font)" }}>
+                  <span
+                    className="text-xs font-bold"
+                    style={{ color: "var(--admin-sidebar-text)", fontFamily: "var(--admin-font)" }}
+                  >
                     {theme.brandName}
                   </span>
                 </div>
                 {["Dashboard", "Products", "Settings"].map((item, i) => (
                   <div
                     key={item}
-                    className="px-3 py-1 mb-1 text-xs rounded-lg"
+                    className="mb-1 px-3 py-1 text-xs"
                     style={{
                       background: i === 0 ? "var(--admin-primary)" : "transparent",
-                      color: "var(--admin-sidebar-text)",
+                      color: i === 0 ? "#fff" : "var(--admin-sidebar-text)",
                       fontFamily: "var(--admin-font)",
                       opacity: i === 0 ? 1 : 0.6,
                       borderRadius: "var(--admin-radius)",
@@ -490,7 +511,7 @@ const Settings = () => {
                   </div>
                 ))}
               </div>
-            </div>
+            </PreviewCard>
           </div>
         </div>
       )}
@@ -499,24 +520,19 @@ const Settings = () => {
           STOREFRONT TAB
       ══════════════════════════════════════════════════════════ */}
       {tab === "storefront" && (
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid gap-6 lg:grid-cols-2">
           {/* LEFT */}
           <div>
             {/* Announcement bar */}
             <Section icon={HiOutlineSpeakerphone} title="Announcement Bar" subtitle="Shown at the very top of every page">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-700">Enable announcement bar</span>
-                  <button
-                    onClick={() => handle("announcementEnabled")(!theme.announcementEnabled)}
-                    className="relative w-11 h-6 rounded-full transition-colors"
-                    style={{ background: theme.announcementEnabled ? "var(--admin-primary)" : "#F6D9E3" }}
-                  >
-                    <span
-                      className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-                      style={{ transform: theme.announcementEnabled ? "translateX(20px)" : "translateX(2px)" }}
-                    />
-                  </button>
+                  <span className="text-sm font-medium text-ink2">Enable announcement bar</span>
+                  <Toggle
+                    checked={!!theme.announcementEnabled}
+                    onChange={(v) => handle("announcementEnabled")(v)}
+                    label="Enable announcement bar"
+                  />
                 </div>
                 {theme.announcementEnabled && (
                   <>
@@ -527,12 +543,12 @@ const Settings = () => {
                         placeholder="Free shipping on orders over 500 ETB 🎉"
                       />
                     </Field>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-x-4 sm:grid-cols-2">
                       <ColorRow label="Background" value={theme.announcementBg} onChange={handle("announcementBg")} />
                       <ColorRow label="Text color" value={theme.announcementColor} onChange={handle("announcementColor")} />
                     </div>
                     <div
-                      className="rounded-xl px-4 py-2.5 text-sm text-center font-medium"
+                      className="rounded-xl px-4 py-2.5 text-center text-sm font-medium"
                       style={{ background: theme.announcementBg, color: theme.announcementColor }}
                     >
                       {theme.announcementText || "Your message here"}
@@ -550,10 +566,10 @@ const Settings = () => {
               <ColorRow label="Nav link hover color" value={theme.navLinkHover || "#D6618A"} onChange={handle("navLinkHover")} />
               {/* Live mini preview */}
               <div
-                className="mt-4 rounded-xl px-4 py-3 flex items-center justify-between"
+                className="mt-4 flex items-center justify-between rounded-xl px-4 py-3"
                 style={{ background: theme.navBg || "#FFFFFF", border: "1px solid #F6D9E3" }}
               >
-                <span className="font-bold text-sm" style={{ color: theme.navText || "#3B2430" }}>
+                <span className="text-sm font-bold" style={{ color: theme.navText || "#3B2430" }}>
                   {theme.brandName || "Yuna"}
                 </span>
                 <div className="flex gap-4">
@@ -616,14 +632,8 @@ const Settings = () => {
               <ColorRow label="Primary color" value={theme.sfPrimaryColor} onChange={handle("sfPrimaryColor")} />
               <div className="py-3">
                 <Field label="Font family">
-                  <select
-                    value={theme.sfFontFamily}
-                    onChange={(e) => handle("sfFontFamily")(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none bg-white"
-                  >
-                    {AVAILABLE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                  </select>
-                  <p className="mt-2 text-base" style={{ fontFamily: theme.sfFontFamily }}>
+                  <FontSelect value={theme.sfFontFamily} onChange={handle("sfFontFamily")} />
+                  <p className="mt-2 text-base text-ink" style={{ fontFamily: theme.sfFontFamily }}>
                     Preview: The quick brown fox jumps over the lazy dog.
                   </p>
                 </Field>
@@ -644,101 +654,59 @@ const Settings = () => {
 
             {/* Per-section backgrounds */}
             <Section icon={HiOutlineGlobe} title="Section Backgrounds" subtitle="Set a background image or color for each storefront section">
-              <SectionBgEditor
-                label="Hero Section"
-                bgKey="heroSectionBg"
-                colorKey="heroSectionColor"
-                theme={theme}
-                handle={handle}
-                uploadFile={uploadFile}
-                uploading={uploading}
-              />
-              <SectionBgEditor
-                label="Categories Section"
-                bgKey="categorySectionBg"
-                colorKey="categorySectionColor"
-                theme={theme}
-                handle={handle}
-                uploadFile={uploadFile}
-                uploading={uploading}
-              />
-              <SectionBgEditor
-                label="Bestsellers Section"
-                bgKey="featuredSectionBg"
-                colorKey="featuredSectionColor"
-                theme={theme}
-                handle={handle}
-                uploadFile={uploadFile}
-                uploading={uploading}
-              />
-              <SectionBgEditor
-                label="Payment Strip"
-                bgKey="paymentSectionBg"
-                colorKey="paymentSectionColor"
-                theme={theme}
-                handle={handle}
-                uploadFile={uploadFile}
-                uploading={uploading}
-              />
-              <SectionBgEditor
-                label="Newsletter Section"
-                bgKey="newsletterSectionBg"
-                colorKey="newsletterSectionColor"
-                theme={theme}
-                handle={handle}
-                uploadFile={uploadFile}
-                uploading={uploading}
-              />
+              <SectionBgEditor label="Hero Section" bgKey="heroSectionBg" colorKey="heroSectionColor" theme={theme} handle={handle} uploadFile={uploadFile} uploading={uploading} />
+              <SectionBgEditor label="Categories Section" bgKey="categorySectionBg" colorKey="categorySectionColor" theme={theme} handle={handle} uploadFile={uploadFile} uploading={uploading} />
+              <SectionBgEditor label="Bestsellers Section" bgKey="featuredSectionBg" colorKey="featuredSectionColor" theme={theme} handle={handle} uploadFile={uploadFile} uploading={uploading} />
+              <SectionBgEditor label="Payment Strip" bgKey="paymentSectionBg" colorKey="paymentSectionColor" theme={theme} handle={handle} uploadFile={uploadFile} uploading={uploading} />
+              <SectionBgEditor label="Newsletter Section" bgKey="newsletterSectionBg" colorKey="newsletterSectionColor" theme={theme} handle={handle} uploadFile={uploadFile} uploading={uploading} />
             </Section>
 
             {/* Live storefront preview */}
-            <div className="rounded-2xl border p-5" style={{ background: "var(--admin-card-bg)", borderColor: "#F6D9E3" }}>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Hero preview</p>
+            <PreviewCard title="Hero preview">
               <div
-                className="rounded-xl p-5 relative overflow-hidden"
+                className="relative overflow-hidden rounded-2xl p-5"
                 style={{
                   background: theme.heroSectionBg
                     ? `url('${theme.heroSectionBg}') center/cover`
-                    : theme.heroSectionColor || (theme.storefrontBgUrl
-                      ? `linear-gradient(rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35}), rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35})), url('${theme.storefrontBgUrl}') center/cover`
-                      : "#FFF7FA"),
+                    : theme.heroSectionColor ||
+                      (theme.storefrontBgUrl
+                        ? `linear-gradient(rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35}), rgba(255,255,255,${theme.storefrontBgOverlay ?? 0.35})), url('${theme.storefrontBgUrl}') center/cover`
+                        : "#FFF7FA"),
                   fontFamily: theme.sfFontFamily,
                 }}
               >
                 {theme.announcementEnabled && (
                   <div
-                    className="text-xs text-center font-medium py-1.5 rounded-lg mb-3"
+                    className="mb-3 rounded-lg py-1.5 text-center text-xs font-medium"
                     style={{ background: theme.announcementBg, color: theme.announcementColor }}
                   >
                     {theme.announcementText}
                   </div>
                 )}
                 <div
-                  className="inline-block text-xs font-semibold px-2 py-1 rounded-full mb-2"
+                  className="mb-2 inline-block rounded-full px-2 py-1 text-xs font-semibold"
                   style={{ background: `${theme.sfPrimaryColor}20`, color: theme.sfPrimaryColor }}
                 >
                   {theme.heroBadge || "Badge text"}
                 </div>
-                <p className="font-bold text-base leading-snug">
+                <p className="text-base font-bold leading-snug text-ink">
                   {theme.heroTitle || "Headline"}{" "}
-                  <span style={{ color: theme.sfPrimaryColor }}>
-                    {theme.heroTitleAccent || "accent"}
-                  </span>
+                  <span style={{ color: theme.sfPrimaryColor }}>{theme.heroTitleAccent || "accent"}</span>
                 </p>
-                <p className="text-xs text-slate-500 mt-1 line-clamp-2">{theme.heroSubtitle}</p>
-                <div className="flex gap-2 mt-3">
+                <p className="mt-1 line-clamp-2 text-xs text-stone">{theme.heroSubtitle}</p>
+                <div className="mt-3 flex gap-2">
                   <span
-                    className="text-xs px-3 py-1.5 rounded-lg font-semibold text-white"
+                    className="rounded-full px-3 py-1.5 text-xs font-semibold text-white"
                     style={{ background: theme.sfPrimaryColor }}
                   >
                     {theme.heroPrimaryBtn || "Primary"}
                   </span>
-                  <span className="text-xs px-3 py-1.5 rounded-lg font-semibold border border-slate-200">
+                  <span className="rounded-full border border-border bg-white px-3 py-1.5 text-xs font-semibold text-ink2">
                     {theme.heroSecondaryBtn || "Secondary"}
                   </span>
                 </div>
               </div>
-            </div>
+            </PreviewCard>
           </div>
         </div>
       )}
