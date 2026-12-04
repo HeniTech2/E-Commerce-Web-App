@@ -98,6 +98,18 @@ const readCoupon = () => {
   }
 };
 
+// NEW: key for one cart line, and a helper that returns a new Set with that line
+// un-ticked (off = true) or ticked again (off = false).
+const lineKey = (id, size) => `${id}|${size}`;
+const unselect = (set, id, size, off) => {
+  const key = lineKey(id, size);
+  if (set.has(key) === off) return set;
+  const next = new Set(set);
+  if (off) next.add(key);
+  else next.delete(key);
+  return next;
+};
+
 export const ShopProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem(USER_TOKEN_KEY) || "");
   const [cachedProducts] = useState(readProductsCache);
@@ -108,6 +120,9 @@ export const ShopProvider = ({ children }) => {
   const [orders, setOrders] = useState([]);
   const [wishlist, setWishlist] = useState([]); // array of product ids
   const [coupon, setCoupon] = useState(readCoupon); // { code, type, value, minOrder } or null
+  // NEW: cart lines the customer has un-ticked. Everything is ticked by default,
+  // so a line is selected unless its key is in this set.
+  const [unselected, setUnselected] = useState(() => new Set());
 
   const userId = token ? parseToken(token) : null;
 
@@ -146,6 +161,7 @@ export const ShopProvider = ({ children }) => {
   useEffect(() => { loadCart(); }, [loadCart]);
 
   const addToCart = async (itemId, size = "default") => {
+    setUnselected((prev) => unselect(prev, itemId, size, false)); // NEW
     setCart((prev) => {
       const next = { ...prev };
       if (!next[itemId]) next[itemId] = {};
@@ -158,6 +174,7 @@ export const ShopProvider = ({ children }) => {
   };
 
   const updateQty = async (itemId, size = "default", qty) => {
+    if (qty <= 0) setUnselected((prev) => unselect(prev, itemId, size, false)); // NEW
     setCart((prev) => {
       const next = { ...prev };
       if (!next[itemId]) next[itemId] = {};
@@ -178,6 +195,7 @@ export const ShopProvider = ({ children }) => {
   const clearCart = () => {
     setCart({});
     setCoupon(null);
+    setUnselected(new Set()); // NEW
   };
 
   const cartCount = Object.values(cart).reduce(
@@ -191,14 +209,52 @@ export const ShopProvider = ({ children }) => {
     return sum + (p ? p.price * qty : 0);
   }, 0);
 
+  const cartItems = Object.entries(cart).flatMap(([id, sizes]) =>
+    Object.entries(sizes).map(([size, qty]) => {
+      const p = products.find((p) => p.id === id);
+      return { id, size, qty, product: p };
+    })
+  ).filter((item) => item.product && item.qty > 0);
+
+  // ── Selection (NEW) ───────────────────────────────────────────
+  // Only ticked lines go to checkout, are priced, and get the coupon discount.
+  const selectedItems = cartItems.filter((i) => !unselected.has(lineKey(i.id, i.size)));
+  const selectedTotal = selectedItems.reduce((sum, i) => sum + i.product.price * i.qty, 0);
+  const selectedCount = selectedItems.reduce((sum, i) => sum + i.qty, 0);
+  const allSelected = cartItems.length > 0 && selectedItems.length === cartItems.length;
+
+  const isSelected = (id, size = "default") => !unselected.has(lineKey(id, size));
+  const toggleSelect = (id, size = "default") =>
+    setUnselected((prev) => unselect(prev, id, size, !prev.has(lineKey(id, size))));
+  const setAllSelected = (on) =>
+    setUnselected(on ? new Set() : new Set(cartItems.map((i) => lineKey(i.id, i.size))));
+
+  // After an order, remove only the lines that were bought. Un-ticked lines stay.
+  const clearOrdered = () => {
+    setCart((prev) => {
+      const next = {};
+      for (const [id, sizes] of Object.entries(prev)) {
+        for (const [size, qty] of Object.entries(sizes)) {
+          if (unselected.has(lineKey(id, size))) {
+            if (!next[id]) next[id] = {};
+            next[id][size] = qty;
+          }
+        }
+      }
+      return next;
+    });
+    setCoupon(null);
+    setUnselected(new Set());
+  };
+
   // ── Coupon ────────────────────────────────────────────────────
-  // The discount is recalculated from the cart, so it follows quantity changes.
-  // The server checks the code again when the order is placed.
+  // The discount is recalculated from the ticked lines, so it follows quantity
+  // and selection changes. The server checks the code again when the order is placed.
   const discount = (() => {
-    if (!coupon || cartTotal <= 0) return 0;
-    if (cartTotal < (coupon.minOrder || 0)) return 0;
-    const raw = coupon.type === "percent" ? (cartTotal * coupon.value) / 100 : coupon.value;
-    return Math.min(Math.round(raw * 100) / 100, cartTotal);
+    if (!coupon || selectedTotal <= 0) return 0;
+    if (selectedTotal < (coupon.minOrder || 0)) return 0;
+    const raw = coupon.type === "percent" ? (selectedTotal * coupon.value) / 100 : coupon.value;
+    return Math.min(Math.round(raw * 100) / 100, selectedTotal);
   })();
 
   useEffect(() => {
@@ -212,7 +268,7 @@ export const ShopProvider = ({ children }) => {
 
   const applyCoupon = async (code) => {
     try {
-      const data = await validateCoupon(code, cartTotal);
+      const data = await validateCoupon(code, selectedTotal);
       if (data.success && data.coupon) {
         setCoupon(data.coupon);
         return { success: true };
@@ -224,13 +280,6 @@ export const ShopProvider = ({ children }) => {
   };
 
   const removeCoupon = () => setCoupon(null);
-
-  const cartItems = Object.entries(cart).flatMap(([id, sizes]) =>
-    Object.entries(sizes).map(([size, qty]) => {
-      const p = products.find((p) => p.id === id);
-      return { id, size, qty, product: p };
-    })
-  ).filter((item) => item.product && item.qty > 0);
 
   // ── Orders ────────────────────────────────────────────────────
   const loadOrders = useCallback(async () => {
@@ -333,6 +382,7 @@ export const ShopProvider = ({ children }) => {
     localStorage.removeItem(USER_TOKEN_KEY);
     setToken("");
     setCart({});
+    setUnselected(new Set()); // NEW
     setCoupon(null);
     setOrders([]);
     setWishlist([]);
@@ -353,8 +403,17 @@ export const ShopProvider = ({ children }) => {
         updateQty,
         removeFromCart,
         clearCart,
+        clearOrdered, // NEW
         cartCount,
         cartTotal,
+        // selection (NEW)
+        selectedItems,
+        selectedTotal,
+        selectedCount,
+        allSelected,
+        isSelected,
+        toggleSelect,
+        setAllSelected,
         // coupon
         coupon,
         discount,
