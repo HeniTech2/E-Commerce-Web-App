@@ -115,16 +115,13 @@
 
 html {
   scroll-behavior: smooth;
-  /* NEW: what shows when the page is pulled past its top or bottom edge (rubber-band
-     scrolling on phones and Macs): light pink at the top, the footer's dark colour at the
-     bottom, so no white gap appears under the footer. The body covers all of this normally. */
-  background: linear-gradient(180deg, #fff7fa 0%, #fff7fa 50%, #3b2430 50%, #3b2430 100%);
-  background-attachment: fixed;
+  /* NEW: no rubber-band bounce past the top/bottom of the page. The bounce used to lift
+     the footer and show the fixed background photo underneath it as a gap. */
+  overscroll-behavior-y: none;
 }
 
 body {
-  min-height: 100vh; /* NEW: keeps the body covering the screen on short pages */
-  min-height: 100dvh;
+  overscroll-behavior-y: none; /* NEW */
   background: linear-gradient(180deg, #fff7fa 0%, #fff1f5 100%);
   background-attachment: fixed;
   color: #3b2430;
