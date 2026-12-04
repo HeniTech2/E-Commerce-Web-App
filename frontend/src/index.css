@@ -118,10 +118,17 @@ html {
   /* NEW: no rubber-band bounce past the top/bottom of the page. The bounce used to lift
      the footer and show the fixed background photo underneath it as a gap. */
   overscroll-behavior-y: none;
+  /* NEW: the page can never be pulled left/right. "clip" (not "hidden") is used so the
+     sticky navbar keeps working. */
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
   overscroll-behavior-y: none; /* NEW */
+  overflow-x: clip; /* NEW */
+  max-width: 100%; /* NEW */
+  position: relative; /* NEW */
   background: linear-gradient(180deg, #fff7fa 0%, #fff1f5 100%);
   background-attachment: fixed;
   color: #3b2430;
