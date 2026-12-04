@@ -139,7 +139,7 @@ const Footer = () => {
             </div>
           )}
 
-          <p className="mt-4 text-xs text-white/40">Addis Ababa · Mon–Sat, 9:00–18:00</p>
+          <p className="mt-4 text-xs text-white/40">Ayat Adebabay, Addis Ababa · Mon–Sat, 9:00–18:00</p>
         </div>
 
         {/* Link columns (editable in Admin > Customizer) */}

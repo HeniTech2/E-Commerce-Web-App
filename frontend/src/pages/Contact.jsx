@@ -3,6 +3,11 @@ import {
   HiOutlineLocationMarker,
   HiOutlinePhone,
   HiOutlineMail,
+  HiOutlineClock, // NEW
+  HiOutlineTruck, // NEW
+  HiOutlineRefresh, // NEW
+  HiOutlineCreditCard, // NEW
+  HiOutlineSparkles, // NEW
   HiCheck,
   HiArrowRight,
 } from "react-icons/hi";
@@ -10,12 +15,22 @@ import { api } from "../api";
 import { YunaFlower } from "../components/YunaLogo";
 import { LIMITS, cleanLine, emailError, messageError, nameError, normalizeEmail } from "../lib/validate";
 
-// Edit these three lines with your real contact details.
+// Your real contact details. Keep the hours in sync with the footer.
 const CONTACT = {
-  email: "hello@marqato.et",
-  phone: "+251 9XX XXX XXX",
-  location: "Merkato, Addis Ababa, Ethiopia",
+  email: "henoka858@gmail.com",
+  phone: "0925 325 154",
+  phoneLink: "+251925325154",
+  location: "Ayat Adebabay, Addis Ababa, Ethiopia",
+  hours: "Mon–Sat, 9:00–18:00",
 };
+
+// NEW: shop promises shown under the contact details.
+const PROMISES = [
+  { icon: HiOutlineTruck, text: "Flat ETB 150 delivery" },
+  { icon: HiOutlineRefresh, text: "7-day easy exchange" },
+  { icon: HiOutlineCreditCard, text: "Pay with Chapa, telebirr, CBE or cash on delivery" },
+  { icon: HiOutlineSparkles, text: "New arrivals every week" },
+];
 
 const Contact = () => {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
@@ -23,9 +38,10 @@ const Contact = () => {
   const [errorMsg, setErrorMsg] = useState("");
 
   const details = [
-    { icon: HiOutlineMail, label: "Email", value: CONTACT.email },
-    { icon: HiOutlinePhone, label: "Phone", value: CONTACT.phone },
+    { icon: HiOutlineMail, label: "Email", value: CONTACT.email, href: `mailto:${CONTACT.email}` },
+    { icon: HiOutlinePhone, label: "Phone", value: CONTACT.phone, href: `tel:${CONTACT.phoneLink}` },
     { icon: HiOutlineLocationMarker, label: "Location", value: CONTACT.location },
+    { icon: HiOutlineClock, label: "Opening hours", value: CONTACT.hours },
   ];
 
   const handleSubmit = async (e) => {
@@ -72,17 +88,38 @@ const Contact = () => {
             <p className="mb-8 mt-3 text-stone">We'd love to hear from you!</p>
 
             <div className="space-y-4">
-              {details.map(({ icon: Icon, label, value }) => (
+              {details.map(({ icon: Icon, label, value, href }) => (
                 <div key={label} className="flex items-center gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white shadow-card">
                     <Icon className="text-primary" size={20} />
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-ink">{label}</p>
-                    <p className="text-sm text-stone">{value}</p>
+                    {href ? (
+                      <a href={href} className="text-sm text-stone hover:text-primary hover:underline">
+                        {value}
+                      </a>
+                    ) : (
+                      <p className="text-sm text-stone">{value}</p>
+                    )}
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* NEW: shop promises */}
+            <div className="mt-8 border-t border-primary/15 pt-6">
+              <h2 className="mb-3 font-display text-lg font-semibold text-ink">Good to know</h2>
+              <ul className="space-y-3">
+                {PROMISES.map(({ icon: Icon, text }) => (
+                  <li key={text} className="flex items-center gap-3 text-sm text-ink2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-card">
+                      <Icon size={16} />
+                    </span>
+                    {text}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
