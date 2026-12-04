@@ -620,6 +620,13 @@ const ProductView = ({ id }) => {
                     )}
                   </ul>
                 </AccordionRow>
+                <AccordionRow title="Care Instructions">
+                  <ul className="space-y-1.5">
+                    <li>Follow the care label on the item, if it has one</li>
+                    <li>Keep it away from direct heat, damp and strong sunlight</li>
+                    <li>Store it clean and dry</li>
+                  </ul>
+                </AccordionRow>
                 <AccordionRow title="Shipping Info">
                   <ul className="space-y-1.5">
                     <li>Delivery in 2–5 days, Addis Ababa</li>

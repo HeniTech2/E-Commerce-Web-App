@@ -18,7 +18,6 @@ import ProductCard from "../components/ProductCard";
 import { cldImage } from "../lib/cloudinary";
 import { discountPercent, isCssColor, sortSizes } from "../lib/productMeta";
 
-const PRICE_MAX = 4500;
 const PAGE_SIZE = 12;
 
 // Build a compact page list: 1 2 3 … 10
@@ -46,7 +45,13 @@ const Shop = () => {
   const activeCat = params.get("cat") || "";
   const query = params.get("q") || "";
   const [sort, setSort] = useState("default");
-  const [priceMax, setPriceMax] = useState(PRICE_MAX);
+  // The price slider fits the real catalogue: its top is the dearest product, rounded up to 50.
+  const priceCap = useMemo(() => {
+    const top = Math.max(0, ...products.map((p) => Number(p.price) || 0));
+    return Math.max(100, Math.ceil(top / 50) * 50);
+  }, [products]);
+  const [priceLimit, setPriceMax] = useState(null); // null = no limit chosen
+  const priceMax = priceLimit === null ? priceCap : Math.min(priceLimit, priceCap);
   const [minRating, setMinRating] = useState(0);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [colorSel, setColorSel] = useState([]);
@@ -126,7 +131,7 @@ const Shop = () => {
   };
 
   const resetFilters = () => {
-    setPriceMax(PRICE_MAX);
+    setPriceMax(null);
     setMinRating(0);
     setInStockOnly(false);
     setColorSel([]);
@@ -138,7 +143,7 @@ const Shop = () => {
 
   const activeFilterCount =
     (activeCat ? 1 : 0) +
-    (priceMax < PRICE_MAX ? 1 : 0) +
+    (priceMax < priceCap ? 1 : 0) +
     (minRating > 0 ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
     colorSel.length +
@@ -201,15 +206,15 @@ const Shop = () => {
         <h3 className="mb-3 text-sm font-semibold text-ink">Price Range</h3>
         <input
           type="range"
-          min="500"
-          max={PRICE_MAX}
-          step="50"
+          min="0"
+          max={priceCap}
+          step="10"
           value={priceMax}
           onChange={(e) => setPriceMax(Number(e.target.value))}
           className="w-full accent-primary"
         />
         <div className="mt-1 flex justify-between text-xs text-stone">
-          <span>{currency} 500</span>
+          <span>{currency} 0</span>
           <span className="font-semibold text-primary">
             {currency} {priceMax.toLocaleString()}
           </span>
@@ -473,10 +478,10 @@ const Shop = () => {
                   <HiOutlineX className="cursor-pointer" size={14} onClick={() => setCat("")} />
                 </span>
               )}
-              {priceMax < PRICE_MAX && (
+              {priceMax < priceCap && (
                 <span className={chip}>
                   Under {currency} {priceMax.toLocaleString()}
-                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => setPriceMax(PRICE_MAX)} />
+                  <HiOutlineX className="cursor-pointer" size={14} onClick={() => setPriceMax(null)} />
                 </span>
               )}
               {minRating > 0 && (
