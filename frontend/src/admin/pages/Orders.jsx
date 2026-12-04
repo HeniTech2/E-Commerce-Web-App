@@ -8,6 +8,7 @@ import {
   HiOutlineCash,
   HiChevronRight,
   HiOutlineTrash, // NEW
+  HiOutlineLocationMarker, // NEW
 } from "react-icons/hi";
 import { getAllOrders, updateOrderStatus, verifyCBEPayment, deleteOrders } from "../../api"; // NEW
 import {
@@ -23,6 +24,7 @@ import {
   shortId,
   orderTone,
 } from "../components/AdminUI";
+import PinMap from "../../components/PinMap"; // NEW
 
 const STATUSES = ["Order Placed", "Packing", "Shipped", "Out for delivery", "Delivered"];
 const IN_PROGRESS = ["Packing", "Shipped", "Out for delivery"];
@@ -488,6 +490,29 @@ const AdminOrders = () => {
                 <p className="text-stone">
                   {open.address.phone} · {open.address.street}, {open.address.city}
                 </p>
+                {/* NEW: exact pin the customer dropped at checkout */}
+                {typeof open.address.lat === "number" && typeof open.address.lng === "number" ? (
+                  <div className="mt-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1 text-xs font-semibold text-ink">
+                        <HiOutlineLocationMarker className="text-primary" size={15} /> Customer pin
+                      </span>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${open.address.lat},${open.address.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Open in Google Maps
+                      </a>
+                    </div>
+                    <div className="overflow-hidden rounded-xl border border-border">
+                      <PinMap lat={open.address.lat} lng={open.address.lng} className="h-48 w-full" />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-stone">The customer did not drop a map pin.</p>
+                )}
               </div>
             )}
 

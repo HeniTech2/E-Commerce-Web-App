@@ -13,6 +13,7 @@ import { placeOrderCOD, placeOrderChapa, placeOrderCBE, getAddresses, saveAddres
 import { cldImage } from "../lib/cloudinary";
 import { SHIPPING_METHODS, getShippingMethod } from "../lib/shipping";
 import { LIMITS, addressError } from "../lib/validate";
+import LocationPicker from "../components/LocationPicker"; // NEW
 
 const STEPS = ["Shipping", "Payment", "Review"];
 
@@ -52,6 +53,7 @@ const Checkout = () => {
   const [addresses, setAddresses] = useState([]); // saved addresses from the profile
   const [selectedAddressId, setSelectedAddressId] = useState(null); // null = typing a new address
   const [saveNew, setSaveNew] = useState(true);
+  const [pin, setPin] = useState(null); // NEW: exact map pin { lat, lng } or null
 
   // Set to true right before the cart is cleared after a successful order,
   // so the "empty cart → /cart" redirect below doesn't fight the success page.
@@ -212,7 +214,14 @@ const Checkout = () => {
         quantity: qty,
       }));
 
-      const address = { name: form.name, phone: form.phone, street: form.address, city: form.city, deliveryMethod: shipping.id };
+      const address = {
+        name: form.name,
+        phone: form.phone,
+        street: form.address,
+        city: form.city,
+        deliveryMethod: shipping.id,
+        ...(pin ? { lat: pin.lat, lng: pin.lng } : {}), // NEW
+      };
       const amount = selectedTotal - discount + DELIVERY_FEE;
       // Only the code is sent. The server works out the real discount itself.
       const couponCode = discount > 0 && coupon?.code ? coupon.code : "";
@@ -385,6 +394,13 @@ const Checkout = () => {
                     )}
                   </div>
                 )}
+
+                {/* NEW: exact delivery pin (optional) */}
+                <div className="mt-6 border-t border-border pt-5">
+                  <h3 className="mb-1 font-display text-base font-semibold text-ink">Pin your exact location</h3>
+                  <p className="mb-3 text-xs text-stone">Optional. Many places in Ethiopia have no street name, so a pin helps us find you.</p>
+                  <LocationPicker value={pin} onChange={setPin} />
+                </div>
               </div>
 
               <div className={card}>

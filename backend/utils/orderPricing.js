@@ -17,6 +17,16 @@ export class OrderError extends Error {
   }
 }
 
+// A map pin must be a real place on Earth. Anything else is dropped.
+const cleanPin = (lat, lng) => {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (lat == null || lng == null || lat === "" || lng === "") return null;
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+  if (la < -90 || la > 90 || ln < -180 || ln > 180) return null;
+  return { lat: Math.round(la * 1e6) / 1e6, lng: Math.round(ln * 1e6) / 1e6 };
+};
+
 const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 const parseMaybeJson = (value) => {
@@ -45,6 +55,12 @@ export const cleanAddress = (raw) => {
   // Same rules as the saved-address form and the browser (see utils/validate.js)
   const problem = nameError(address.name) || phoneError(address.phone) || streetError(address.street);
   if (problem) throw new OrderError(problem);
+
+  const pin = cleanPin(a.lat, a.lng);
+  if (pin) {
+    address.lat = pin.lat;
+    address.lng = pin.lng;
+  }
   return address;
 };
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { HiCheck, HiOutlineSearch, HiArrowRight, HiOutlineLocationMarker, HiOutlineExternalLink } from "react-icons/hi"; // NEW: location icons
 import { ShopContext, currency } from "../context/ShopContext";
 import { getOrderById } from "../api";
+import PinMap from "../components/PinMap"; // NEW
 
 // The admin sets these statuses on the Orders page.
 const STEPS = [
@@ -26,7 +27,8 @@ const mapQuery = (address) => {
 };
 
 const DeliveryMap = ({ address, delivered }) => {
-  const query = mapQuery(address);
+  const hasPin = typeof address?.lat === "number" && typeof address?.lng === "number"; // NEW: exact pin from checkout
+  const query = hasPin ? `${address.lat},${address.lng}` : mapQuery(address);
   if (!query) return null;
   const q = encodeURIComponent(query);
 
@@ -47,16 +49,22 @@ const DeliveryMap = ({ address, delivered }) => {
         </a>
       </div>
       <div className="overflow-hidden rounded-2xl border border-border bg-blush">
-        <iframe
-          title="Delivery location map"
-          src={`https://maps.google.com/maps?q=${q}&z=14&output=embed`}
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          className="h-56 w-full border-0 md:h-72"
-        />
+        {hasPin ? (
+          <PinMap lat={address.lat} lng={address.lng} />
+        ) : (
+          <iframe
+            title="Delivery location map"
+            src={`https://maps.google.com/maps?q=${q}&z=14&output=embed`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            className="h-56 w-full border-0 md:h-72"
+          />
+        )}
       </div>
       <p className="mt-2 text-[11px] text-stone">
-        The map is approximate and is based on the delivery address you gave.
+        {hasPin
+          ? "This is the exact pin you dropped at checkout."
+          : "The map is approximate and is based on the delivery address you gave."}
       </p>
     </div>
   );
