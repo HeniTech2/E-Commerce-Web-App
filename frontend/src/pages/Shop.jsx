@@ -10,6 +10,7 @@ import {
   HiChevronLeft,
   HiChevronRight,
   HiChevronRight as HiCrumb,
+  HiArrowRight, // NEW
 } from "react-icons/hi";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
 import { useStorefrontTheme, SF_DEFAULTS } from "../context/StorefrontThemeContext";
@@ -366,10 +367,20 @@ const Shop = () => {
               ? `${filtered.length} item${filtered.length !== 1 ? "s" : ""} found`
               : "Find your perfect style."}
           </p>
+          {/* NEW: like the mockup, a button that jumps down to the products */}
+          {!query && !activeCatLabel && (
+            <button
+              type="button"
+              onClick={() => document.getElementById("shop-products")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="btn-rose mt-5 !px-6 !py-2.5 text-sm"
+            >
+              Explore Collection <HiArrowRight size={16} />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex gap-8">
+      <div id="shop-products" className="flex scroll-mt-24 gap-8">
         {/* Desktop sidebar */}
         <aside className="hidden w-64 shrink-0 lg:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-card [scrollbar-width:thin]">

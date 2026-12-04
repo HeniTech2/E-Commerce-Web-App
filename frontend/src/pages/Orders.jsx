@@ -1,5 +1,6 @@
-import { useContext, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useContext, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner"; // NEW
 import {
   HiCheck,
   HiOutlineShoppingBag,
@@ -8,6 +9,7 @@ import {
   HiOutlineExclamationCircle,
   HiArrowRight,
   HiChevronRight,
+  HiOutlineRefresh, // NEW
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
 import { cldImage } from "../lib/cloudinary";
@@ -85,7 +87,46 @@ const Tracker = ({ status, date }) => {
 
 // ── One order ───────────────────────────────────────────────────────────────
 const OrderCard = ({ o }) => {
+  const { products, cart, updateQty } = useContext(ShopContext); // NEW
+  const navigate = useNavigate(); // NEW
+  const [reordering, setReordering] = useState(false); // NEW
   const items = Array.isArray(o.items) ? o.items : [];
+
+  // NEW: put the items of this order back into the cart, then open the cart.
+  // Items that no longer exist in the shop, or are sold out, are skipped.
+  const handleReorder = async () => {
+    setReordering(true);
+    let added = 0;
+    let skipped = 0;
+    try {
+      for (const it of items) {
+        const id = it.id || it.productId;
+        const product = (products || []).find((p) => p.id === id);
+        if (!product || product.stock <= 0) {
+          skipped += 1;
+          continue;
+        }
+        const size = it.size || "default";
+        const qty = Number(it.quantity || it.qty || 1);
+        const current = cart?.[id]?.[size] || 0;
+        await updateQty(id, size, Math.min(current + qty, product.stock));
+        added += 1;
+      }
+    } catch (e) {
+      console.error("Reorder failed", e);
+      toast.error("Could not add the items. Please try again.");
+      setReordering(false);
+      return;
+    }
+    setReordering(false);
+    if (added === 0) {
+      toast.error("These items are no longer available.");
+      return;
+    }
+    if (skipped > 0) toast.info(`${skipped} item${skipped > 1 ? "s were" : " was"} not available and skipped.`);
+    else toast.success("Items added to your cart.");
+    navigate("/cart");
+  };
   const addr = o.address || {};
   const needsAttention = o.status === "Pending Verification" || o.status === "Payment Rejected";
 
@@ -190,7 +231,16 @@ const OrderCard = ({ o }) => {
               </div>
             </div>
 
-            <Link to="/contact" className="btn-rose mt-5 w-full !py-2.5 text-sm">
+            {/* NEW: reorder */}
+            <button
+              type="button"
+              onClick={handleReorder}
+              disabled={reordering || items.length === 0}
+              className="btn-rose mt-5 w-full !py-2.5 text-sm"
+            >
+              <HiOutlineRefresh size={16} /> {reordering ? "Adding…" : "Reorder"}
+            </button>
+            <Link to="/contact" className="btn-outline-rose mt-3 w-full !py-2.5 text-sm">
               Contact Support
             </Link>
           </div>

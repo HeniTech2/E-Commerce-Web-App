@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { HiCheck, HiOutlineSearch, HiArrowRight, HiOutlineLocationMarker, HiOutlineExternalLink } from "react-icons/hi"; // NEW: location icons
 import { ShopContext, currency } from "../context/ShopContext";
@@ -69,6 +69,16 @@ const TrackOrder = () => {
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null); // NEW
+
+  // NEW: clear the result and go back to the search box
+  const trackAnother = () => {
+    setOrder(null);
+    setError("");
+    setValue("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => inputRef.current?.focus(), 300);
+  };
 
   const find = async (e) => {
     e?.preventDefault();
@@ -106,7 +116,7 @@ const TrackOrder = () => {
       <form onSubmit={find} className="mt-6 flex gap-2">
         <div className="relative flex-1">
           <HiOutlineSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-stone" size={18} />
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Order #1A2B3C4D" className="yuna-input !rounded-full !pl-11" />
+          <input ref={inputRef} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Order #1A2B3C4D" className="yuna-input !rounded-full !pl-11" />
         </div>
         <button type="submit" disabled={busy} className="btn-rose">{busy ? "Searching…" : "Track Order"}</button>
       </form>
@@ -185,6 +195,9 @@ const TrackOrder = () => {
           <DeliveryMap address={order.address} delivered={order.status === "Delivered"} />
 
           <Link to="/contact" className="btn-outline-rose mt-6 w-full !py-2.5 text-sm">Contact Support</Link>
+          <button type="button" onClick={trackAnother} className="btn-rose mt-3 w-full !py-2.5 text-sm">
+            Track Another Order
+          </button>
         </div>
       )}
     </div>

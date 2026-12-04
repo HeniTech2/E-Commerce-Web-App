@@ -14,6 +14,7 @@ import {
   HiX,
   HiStar,
   HiArrowRight,
+  HiChevronDown, // NEW
 } from "react-icons/hi";
 import { HiPlayCircle, HiMagnifyingGlassPlus } from "react-icons/hi2";
 import { ShopContext, currency, stockStatus } from "../context/ShopContext";
@@ -27,6 +28,25 @@ const arrowBtn =
   "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-card transition-opacity hover:bg-white md:flex [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
 
 const TABS = ["Description", "Reviews", "Shipping & Returns"];
+
+// NEW: one collapsible row (Key Features / Shipping Info), like the mockup
+const AccordionRow = ({ title, children }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between py-3.5 text-left text-sm font-semibold text-ink"
+      >
+        {title}
+        <HiChevronDown size={18} className={`text-stone transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="pb-4 text-sm text-stone">{children}</div>}
+    </div>
+  );
+};
 
 const Stars = ({ value = 0, size = 16 }) => (
   <span className="flex items-center">
@@ -543,9 +563,49 @@ const ProductView = ({ id }) => {
 
         <div className="max-w-3xl pt-6 text-sm leading-relaxed text-ink2">
           {tab === "Description" && (
-            <p className="whitespace-pre-line">
-              {product.description || "No description available for this product yet."}
-            </p>
+            <>
+              <p className="whitespace-pre-line">
+                {product.description || "No description available for this product yet."}
+              </p>
+
+              {/* NEW: collapsible rows. Everything shown here comes from the product's own data. */}
+              <div className="mt-6 border-b border-border">
+                <AccordionRow title="Key Features">
+                  <ul className="space-y-1.5">
+                    {product.brand && (
+                      <li>
+                        Brand: <span className="font-medium text-ink2">{product.brand}</span>
+                      </li>
+                    )}
+                    {product.category && (
+                      <li>
+                        Category:{" "}
+                        <span className="font-medium text-ink2">
+                          {[product.category, product.subCategory].filter(Boolean).join(" · ")}
+                        </span>
+                      </li>
+                    )}
+                    {product.sizes?.length > 0 && (
+                      <li>
+                        Sizes: <span className="font-medium text-ink2">{product.sizes.join(", ")}</span>
+                      </li>
+                    )}
+                    {product.colors?.length > 0 && (
+                      <li>
+                        Colors: <span className="font-medium text-ink2">{product.colors.join(", ")}</span>
+                      </li>
+                    )}
+                  </ul>
+                </AccordionRow>
+                <AccordionRow title="Shipping Info">
+                  <ul className="space-y-1.5">
+                    <li>Delivery in 2–5 days, Addis Ababa</li>
+                    <li>7-day exchange</li>
+                    <li>Pay with Chapa, CBE bank transfer or cash on delivery</li>
+                  </ul>
+                </AccordionRow>
+              </div>
+            </>
           )}
 
           {tab === "Reviews" && <ProductReviews product={product} />}
