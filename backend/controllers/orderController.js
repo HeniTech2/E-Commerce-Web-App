@@ -21,6 +21,29 @@ const serializeOrder = (order) => ({
   date: Number(order.date),
 });
 
+// NEW: after an order, take out of the customer's saved cart ONLY what they bought.
+// Lines they un-ticked at checkout stay in the cart. `db` is prisma or a transaction.
+// cartData looks like { productId: { size: quantity } }; `items` are the order lines.
+const removeOrderedFromCart = async (db, userId, items) => {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { cartData: true } });
+  const raw = user?.cartData;
+  const cart = raw && typeof raw === "object" && !Array.isArray(raw) ? JSON.parse(JSON.stringify(raw)) : {};
+
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = item?.id;
+    const size = item?.size || "default";
+    const bought = Number(item?.quantity || item?.qty || 0);
+    if (!id || !cart[id] || cart[id][size] === undefined || bought <= 0) continue;
+
+    const left = Number(cart[id][size]) - bought;
+    if (left > 0) cart[id][size] = left;
+    else delete cart[id][size];
+    if (Object.keys(cart[id]).length === 0) delete cart[id];
+  }
+
+  await db.user.update({ where: { id: userId }, data: { cartData: cart } });
+};
+
 // NEW: short, readable order number used in notification text (same style as the UI)
 const orderNo = (id = "") => `#${String(id).slice(0, 8).toUpperCase()}`;
 
@@ -78,7 +101,7 @@ const placeOrder = async (req, res) => {
           date: BigInt(Date.now()),
         },
       });
-      await tx.user.update({ where: { id: userId }, data: { cartData: {} } });
+      await removeOrderedFromCart(tx, userId, items); // NEW: was: cartData = {}
       return created;
     });
 
@@ -144,7 +167,7 @@ const placeOrderCBE = async (req, res) => {
     });
 
     // Stock is taken only when the admin approves the transfer
-    await prisma.user.update({ where: { id: userId }, data: { cartData: {} } });
+    await removeOrderedFromCart(prisma, userId, items); // NEW: was: cartData = {}
 
     const safe = serializeOrder(order);
     if (user.email) sendEmailSafely(() => sendOrderConfirmationEmail(user.email, user.name, safe));
@@ -356,7 +379,7 @@ const verifyChapaPayment = async (req, res) => {
 
         await reserveStock(tx2, order.items);
         await countCouponUse(tx2, order.couponCode);
-        await tx2.user.update({ where: { id: order.userId }, data: { cartData: {} } });
+        await removeOrderedFromCart(tx2, order.userId, order.items); // NEW: was: cartData = {}
         return "done";
       });
     } catch (error) {

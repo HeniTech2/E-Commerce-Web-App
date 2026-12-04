@@ -34,7 +34,10 @@ const optionClass = (selected) =>
   }`;
 
 const Checkout = () => {
-  const { cartItems, cartTotal, clearCart, userId, paymentProviders, token, coupon, discount } = useContext(ShopContext);
+  // NEW: checkout only works with the lines ticked in the cart (selectedItems / selectedTotal),
+  // and after an order only those lines are removed (clearOrdered).
+  const { selectedItems, selectedTotal, clearOrdered, userId, paymentProviders, token, coupon, discount } =
+    useContext(ShopContext);
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [method, setMethod] = useState(null);
@@ -55,8 +58,8 @@ const Checkout = () => {
   const orderDone = useRef(false);
 
   useEffect(() => {
-    if (cartItems.length === 0 && !orderDone.current) navigate("/cart", { replace: true });
-  }, [cartItems.length, navigate]);
+    if (selectedItems.length === 0 && !orderDone.current) navigate("/cart", { replace: true });
+  }, [selectedItems.length, navigate]);
 
   // Free the local preview file when it changes / page closes
   useEffect(() => {
@@ -81,7 +84,7 @@ const Checkout = () => {
       .catch(() => {});
   }, [token, userId]);
 
-  if (cartItems.length === 0) return null;
+  if (selectedItems.length === 0) return null;
 
   // Not logged in at all
   if (!token) {
@@ -132,7 +135,7 @@ const Checkout = () => {
   const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const shipping = getShippingMethod(shippingId);
   const DELIVERY_FEE = shipping.fee;
-  const total = cartTotal - discount + DELIVERY_FEE;
+  const total = selectedTotal - discount + DELIVERY_FEE;
 
   const pickAddress = (a) => {
     setSelectedAddressId(a.id);
@@ -192,7 +195,7 @@ const Checkout = () => {
 
   const finishOrder = (order) => {
     orderDone.current = true;
-    clearCart();
+    clearOrdered();
     navigate("/order-success", { state: { order } });
   };
 
@@ -200,7 +203,7 @@ const Checkout = () => {
     setProcessing(true);
     setError("");
     try {
-      const items = cartItems.map(({ id, size, qty, product }) => ({
+      const items = selectedItems.map(({ id, size, qty, product }) => ({
         id,
         name: product.name,
         price: product.price,
@@ -210,7 +213,7 @@ const Checkout = () => {
       }));
 
       const address = { name: form.name, phone: form.phone, street: form.address, city: form.city, deliveryMethod: shipping.id };
-      const amount = cartTotal - discount + DELIVERY_FEE;
+      const amount = selectedTotal - discount + DELIVERY_FEE;
       // Only the code is sent. The server works out the real discount itself.
       const couponCode = discount > 0 && coupon?.code ? coupon.code : "";
 
@@ -218,7 +221,7 @@ const Checkout = () => {
         const data = await placeOrderChapa(userId, items, amount, address, couponCode);
         if (data.success && data.checkout_url) {
           orderDone.current = true;
-          clearCart();
+          clearOrdered();
           window.location.href = data.checkout_url;
         } else {
           setError(data.message || "Failed to initialize payment");
@@ -593,7 +596,7 @@ const Checkout = () => {
         <div className="h-fit rounded-2xl border border-border bg-white p-6 shadow-card lg:sticky lg:top-24">
           <h2 className="mb-4 font-display text-xl font-semibold text-ink">Order Summary</h2>
           <div className="mb-4 space-y-3 border-b border-border pb-4">
-            {cartItems.map(({ id, size, qty, product }) => {
+            {selectedItems.map(({ id, size, qty, product }) => {
               const img = Array.isArray(product.image) ? product.image[0] : product.image;
               return (
                 <div key={`${id}-${size}`} className="flex items-center gap-3 text-sm">
@@ -624,7 +627,7 @@ const Checkout = () => {
           <div className="space-y-2.5 text-sm">
             <div className="flex justify-between">
               <span className="text-stone">Subtotal</span>
-              <span className="text-ink">{currency} {cartTotal.toLocaleString()}</span>
+              <span className="text-ink">{currency} {selectedTotal.toLocaleString()}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-success">

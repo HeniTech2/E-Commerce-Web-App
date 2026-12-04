@@ -17,7 +17,21 @@ import { SHIPPING_METHODS } from "../lib/shipping";
 const DELIVERY_FEE = SHIPPING_METHODS[0].fee;
 
 const Cart = () => {
-  const { cartItems, updateQty, removeFromCart, cartTotal, discount, coupon } = useContext(ShopContext);
+  const {
+    cartItems,
+    updateQty,
+    removeFromCart,
+    discount,
+    coupon,
+    // NEW: selection (only ticked lines are priced and sent to checkout)
+    selectedItems,
+    selectedTotal,
+    selectedCount,
+    allSelected,
+    isSelected,
+    toggleSelect,
+    setAllSelected,
+  } = useContext(ShopContext);
   const navigate = useNavigate();
 
   const handleRemove = (id, size, name) => {
@@ -49,7 +63,15 @@ const Cart = () => {
   }
 
   const itemCount = cartItems.reduce((sum, i) => sum + i.qty, 0);
-  const total = cartTotal - discount + DELIVERY_FEE;
+  const hasSelection = selectedItems.length > 0;
+  const deliveryFee = hasSelection ? DELIVERY_FEE : 0; // NEW: nothing ticked, nothing to ship
+  const total = selectedTotal - discount + deliveryFee;
+
+  // NEW: remove every ticked line in one go
+  const handleRemoveSelected = () => {
+    selectedItems.forEach(({ id, size }) => removeFromCart(id, size));
+    toast.success(`${selectedItems.length} item${selectedItems.length !== 1 ? "s" : ""} removed from cart`);
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
@@ -70,13 +92,48 @@ const Cart = () => {
         {/* Items + promo code */}
         <div className="lg:col-span-2">
           <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+            {/* NEW: Select all / remove selected */}
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-blush/60 px-4 py-3 md:px-5">
+              <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-ink2">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={(e) => setAllSelected(e.target.checked)}
+                  className="h-[18px] w-[18px] cursor-pointer rounded accent-primary"
+                  aria-label="Select all items"
+                />
+                Select all ({cartItems.length})
+              </label>
+              {hasSelection && (
+                <button
+                  type="button"
+                  onClick={handleRemoveSelected}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-stone transition-colors hover:text-danger"
+                >
+                  <HiOutlineTrash size={15} /> Remove selected
+                </button>
+              )}
+            </div>
+
             <div className="divide-y divide-border">
               {cartItems.map(({ id, size, qty, product: p }) => {
                 const image = Array.isArray(p.image) ? p.image[0] : p.image;
                 const pid = p.id || p._id;
+                const checked = isSelected(id, size); // NEW
                 return (
                   <div key={`${id}-${size}`} className="flex items-center gap-4 p-4 md:gap-5 md:px-5">
-                    <Link to={`/product/${pid}`} className="shrink-0">
+                    {/* NEW: tick box */}
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSelect(id, size)}
+                      className="h-[18px] w-[18px] shrink-0 cursor-pointer rounded accent-primary"
+                      aria-label={`Select ${p.name}`}
+                    />
+                    <Link
+                      to={`/product/${pid}`}
+                      className={`shrink-0 transition-opacity ${checked ? "" : "opacity-50"}`}
+                    >
                       {image ? (
                         <img
                           src={cldImage(image, { w: 200, h: 250, crop: "fill" })}
@@ -89,7 +146,7 @@ const Cart = () => {
                       )}
                     </Link>
 
-                    <div className="min-w-0 flex-1">
+                    <div className={`min-w-0 flex-1 transition-opacity ${checked ? "" : "opacity-50"}`}>
                       <Link
                         to={`/product/${pid}`}
                         className="line-clamp-1 font-display text-[15px] font-semibold text-ink transition-colors hover:text-primary"
@@ -148,15 +205,17 @@ const Cart = () => {
           <h2 className="mb-5 font-display text-xl font-semibold text-ink">Order Summary</h2>
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-stone">Subtotal</span>
+              <span className="text-stone">
+                Subtotal ({selectedCount} item{selectedCount !== 1 ? "s" : ""})
+              </span>
               <span className="font-medium text-ink">
-                {currency} {cartTotal.toLocaleString()}
+                {currency} {selectedTotal.toLocaleString()}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-stone">Shipping</span>
               <span className="font-medium text-ink">
-                {currency} {DELIVERY_FEE}
+                {currency} {deliveryFee}
               </span>
             </div>
             {discount > 0 && (
@@ -173,9 +232,17 @@ const Cart = () => {
             </div>
           </div>
 
-          <button onClick={() => navigate("/checkout")} className="btn-rose mt-6 w-full !py-3.5 text-sm">
+          {/* NEW: checkout is disabled until at least one item is ticked */}
+          <button
+            onClick={() => navigate("/checkout")}
+            disabled={!hasSelection}
+            className="btn-rose mt-6 w-full !py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          >
             Proceed to Checkout <HiArrowRight />
           </button>
+          {!hasSelection && (
+            <p className="mt-2 text-center text-xs text-stone">Select at least one item to continue.</p>
+          )}
           <Link
             to="/shop"
             className="mt-4 block text-center text-sm font-medium text-primary transition-colors hover:text-primaryDark"

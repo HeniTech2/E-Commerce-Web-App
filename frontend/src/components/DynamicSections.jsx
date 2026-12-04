@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cldImage, cldSrcSet, cldBgUrl, cldVideo, cldPoster } from "../lib/cloudinary";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -13,6 +13,55 @@ const textAlign = {
   left: "left",
   center: "center",
   right: "right",
+};
+
+// NEW: a video that plays by itself (muted, looping) while it is on screen and
+// pauses when it scrolls away. Browsers only allow autoplay when the video is muted,
+// so the visitor can turn the sound on with the controls. Visitors who ask their
+// device to reduce motion get a normal click-to-play video instead.
+const AutoVideo = ({ src, poster, className, style }) => {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    el.muted = true; // React does not always set the muted attribute, so set it here
+
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || typeof IntersectionObserver === "undefined") return undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          const p = el.play();
+          if (p && p.catch) p.catch(() => {}); // autoplay blocked: the poster and controls stay
+        } else {
+          el.pause();
+        }
+      },
+      { threshold: 0.4 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [src]);
+
+  return (
+    <video
+      ref={ref}
+      src={src}
+      poster={poster}
+      muted
+      loop
+      controls
+      playsInline
+      preload="metadata"
+      className={className}
+      style={style}
+    />
+  );
 };
 
 const DynamicSections = () => {
@@ -131,7 +180,7 @@ const DynamicSections = () => {
                 </div>
               )}
 
-              {/* VIDEO GRID — up to 6 videos, nothing downloads until played */}
+              {/* VIDEO GRID — up to 6 videos, each plays by itself while visible (muted) */}
               {section.type === "video" && hasVideos && (
                 <div className="flex flex-col items-center gap-6">
                   {section.title && (
@@ -146,13 +195,10 @@ const DynamicSections = () => {
                   )}
                   <div className={`grid ${videoGridCols} gap-4 w-full max-w-5xl`}>
                     {videos.map((url, i) => (
-                      <video
+                      <AutoVideo
                         key={i}
                         src={cldVideo(url, { w: videoW })}
                         poster={cldPoster(url, { w: videoW })}
-                        controls
-                        playsInline
-                        preload="none"
                         className="w-full rounded-2xl border border-border shadow-card object-cover bg-blush"
                         style={{ maxHeight: videoMaxH }}
                       />
