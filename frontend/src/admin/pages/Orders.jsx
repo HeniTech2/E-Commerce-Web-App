@@ -70,6 +70,12 @@ const AdminOrders = () => {
   const [confirmDelete, setConfirmDelete] = useState(false); // NEW
   const [deleting, setDeleting] = useState(false); // NEW
 
+  // NEW: a ticked order must never stay selected when it is no longer on screen.
+  // Changing the filter or the search clears the selection.
+  useEffect(() => {
+    setSelected([]);
+  }, [filter, q]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3000);
