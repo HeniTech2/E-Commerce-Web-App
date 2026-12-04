@@ -115,9 +115,16 @@
 
 html {
   scroll-behavior: smooth;
+  /* NEW: what shows when the page is pulled past its top or bottom edge (rubber-band
+     scrolling on phones and Macs): light pink at the top, the footer's dark colour at the
+     bottom, so no white gap appears under the footer. The body covers all of this normally. */
+  background: linear-gradient(180deg, #fff7fa 0%, #fff7fa 50%, #3b2430 50%, #3b2430 100%);
+  background-attachment: fixed;
 }
 
 body {
+  min-height: 100vh; /* NEW: keeps the body covering the screen on short pages */
+  min-height: 100dvh;
   background: linear-gradient(180deg, #fff7fa 0%, #fff1f5 100%);
   background-attachment: fixed;
   color: #3b2430;
