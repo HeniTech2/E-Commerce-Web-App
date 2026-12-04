@@ -34,3 +34,26 @@ export const sortSizes = (sizes) =>
     if (!isNaN(na) && !isNaN(nb)) return na - nb;
     return String(a).localeCompare(String(b));
   });
+
+// A cart line is one size plus (optionally) one colour, stored as the single key "M~Pink".
+// No colour -> just the size ("M"), so carts saved before colours existed keep working.
+export const makeVariant = (size, color) => {
+  const sz = size || "default";
+  return color ? `${sz}~${color}` : sz;
+};
+
+export const splitVariant = (key) => {
+  const text = String(key || "default");
+  const at = text.indexOf("~");
+  if (at === -1) return { size: text || "default", color: "" };
+  return { size: text.slice(0, at) || "default", color: text.slice(at + 1) };
+};
+
+// " · Size M · Pink" (or "" when there is nothing to show)
+export const variantText = (key, sizePrefix = "") => {
+  const { size, color } = splitVariant(key);
+  return [size !== "default" ? `${sizePrefix}${size}` : "", color]
+    .filter(Boolean)
+    .map((t) => ` · ${t}`)
+    .join("");
+};

@@ -12,6 +12,7 @@ import {
 import { cldImage } from "../lib/cloudinary";
 import CouponBox from "../components/CouponBox";
 import { SHIPPING_METHODS } from "../lib/shipping";
+import { variantText } from "../lib/productMeta";
 
 // The cart estimates delivery at the standard rate; checkout lets the customer pick.
 const DELIVERY_FEE = SHIPPING_METHODS[0].fee;
@@ -155,7 +156,7 @@ const Cart = () => {
                       </Link>
                       <p className="mt-0.5 text-xs capitalize text-stone">
                         {p.category}
-                        {size !== "default" && ` · Size ${size}`}
+                        {variantText(size, "Size ")}
                       </p>
                       <p className="mt-1 text-sm font-bold text-primary">
                         {currency} {p.price.toLocaleString()}

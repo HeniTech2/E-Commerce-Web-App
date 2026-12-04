@@ -92,7 +92,9 @@ export const sendOrderConfirmationEmail = async (toEmail, customerName, order) =
         (item) => `
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid ${BORDER};font-size:14px;">${esc(item.name)}${
-            item.size && item.size !== "default" ? ` <span style="color:${MUTED};">(${esc(item.size)})</span>` : ""
+            [item.size && item.size !== "default" ? item.size : "", item.color].filter(Boolean).length
+              ? ` <span style="color:${MUTED};">(${esc([item.size && item.size !== "default" ? item.size : "", item.color].filter(Boolean).join(", "))})</span>`
+              : ""
           }</td>
           <td style="padding:10px 0;border-bottom:1px solid ${BORDER};font-size:14px;text-align:center;">×${esc(item.quantity)}</td>
           <td style="padding:10px 0;border-bottom:1px solid ${BORDER};font-size:14px;text-align:right;">${money(

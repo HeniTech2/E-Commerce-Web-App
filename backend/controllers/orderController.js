@@ -31,7 +31,9 @@ const removeOrderedFromCart = async (db, userId, items) => {
 
   for (const item of Array.isArray(items) ? items : []) {
     const id = item?.id;
-    const size = item?.size || "default";
+    // The saved cart keys a line as "size" or "size~colour"
+    const baseSize = item?.size || "default";
+    const size = item?.color ? `${baseSize}~${item.color}` : baseSize;
     const bought = Number(item?.quantity || item?.qty || 0);
     if (!id || !cart[id] || cart[id][size] === undefined || bought <= 0) continue;
 

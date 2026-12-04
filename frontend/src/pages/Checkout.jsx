@@ -13,6 +13,7 @@ import { placeOrderCOD, placeOrderChapa, placeOrderCBE, getAddresses, saveAddres
 import { cldImage } from "../lib/cloudinary";
 import { SHIPPING_METHODS, getShippingMethod } from "../lib/shipping";
 import { LIMITS, addressError } from "../lib/validate";
+import { variantText } from "../lib/productMeta";
 import LocationPicker from "../components/LocationPicker"; // NEW
 
 const STEPS = ["Shipping", "Payment", "Review"];
@@ -630,7 +631,7 @@ const Checkout = () => {
                     <p className="line-clamp-1 font-medium text-ink">{product.name}</p>
                     <p className="text-xs text-stone">
                       Qty {qty}
-                      {size !== "default" && ` · ${size}`}
+                      {variantText(size)}
                     </p>
                   </div>
                   <span className="font-medium text-ink">

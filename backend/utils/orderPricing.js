@@ -81,16 +81,20 @@ export const priceOrder = async (rawItems, rawCouponCode = "") => {
   for (const raw of list) {
     const id = typeof raw?.id === "string" ? raw.id : typeof raw?.productId === "string" ? raw.productId : "";
     const quantity = Number(raw?.quantity ?? raw?.qty);
-    const size = text(raw?.size, 30) || "default";
+    // The cart sends "M~Pink" (size + colour in one key). A plain "M" still works.
+    const variant = text(raw?.size, 80) || "default";
+    const at = variant.indexOf("~");
+    const size = (at === -1 ? variant : variant.slice(0, at).trim()) || "default";
+    const color = at === -1 ? "" : variant.slice(at + 1).trim();
 
     if (!id || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QTY) {
       throw new OrderError("Invalid item in your cart.");
     }
 
-    const key = `${id}::${size}`;
+    const key = `${id}::${size}::${color}`;
     const existing = lines.get(key);
     if (existing) existing.quantity += quantity;
-    else lines.set(key, { id, size, quantity });
+    else lines.set(key, { id, size, color, quantity });
   }
 
   const ids = [...new Set([...lines.values()].map((l) => l.id))];
@@ -112,6 +116,17 @@ export const priceOrder = async (rawItems, rawCouponCode = "") => {
       throw new OrderError(`Please choose a valid size for "${product.name}".`);
     }
 
+    // Colour is optional (old carts have none) but, when sent, it must be one of the product's colours.
+    let color = "";
+    if (line.color) {
+      const colors = Array.isArray(product.colors) ? product.colors : [];
+      const match = colors.find((c) => String(c).toLowerCase() === line.color.toLowerCase());
+      if (!match) {
+        throw new OrderError(`Please choose a valid colour for "${product.name}".`);
+      }
+      color = String(match);
+    }
+
     totalPerProduct.set(product.id, (totalPerProduct.get(product.id) || 0) + line.quantity);
 
     items.push({
@@ -120,6 +135,7 @@ export const priceOrder = async (rawItems, rawCouponCode = "") => {
       price: product.price,
       image: Array.isArray(product.image) ? product.image[0] || "" : "",
       size: hasSizes ? line.size : "default",
+      ...(color ? { color } : {}),
       quantity: line.quantity,
     });
     subtotal += product.price * line.quantity;

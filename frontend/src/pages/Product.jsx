@@ -24,7 +24,7 @@ import ProductVideoSection from "../components/ProductVideoSection";
 import ProductModelViewer from "../components/ProductModelViewer"; // NEW
 import { cldImage, cldSrcSet } from "../lib/cloudinary";
 import ProductReviews from "../components/ProductReviews";
-import { discountPercent, isCssColor } from "../lib/productMeta";
+import { discountPercent, isCssColor, makeVariant } from "../lib/productMeta";
 
 const arrowBtn =
   "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-card transition-opacity hover:bg-white md:flex [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
@@ -87,6 +87,8 @@ const ProductView = ({ id }) => {
   const [added, setAdded] = useState(false);
   const [selectedSize, setSelectedSize] = useState(null);
   const [sizeError, setSizeError] = useState(false);
+  const [selectedColor, setSelectedColor] = useState(null); // NEW: colour choice
+  const [colorError, setColorError] = useState(false); // NEW
   const [barVisible, setBarVisible] = useState(false);
   const [tab, setTab] = useState("Description");
 
@@ -191,7 +193,13 @@ const ProductView = ({ id }) => {
       sizesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return false;
     }
-    const size = selectedSize || "default";
+    if (product.colors?.length > 0 && !selectedColor) {
+      setColorError(true);
+      setTimeout(() => setColorError(false), 2000);
+      toast.error("Please select a colour first");
+      return false;
+    }
+    const size = makeVariant(selectedSize || "default", selectedColor); // e.g. "M~Pink"
     const current = cart?.[pid]?.[size] || 0;
     if (current + qty > stockCount) {
       toast.error(`Only ${stockCount} in stock`);
@@ -443,27 +451,56 @@ const ProductView = ({ id }) => {
             </div>
           )}
 
-          {/* Colours (display only) */}
+          {/* Colours (choose one) */}
           {product.colors?.length > 0 && (
             <div className="mt-6">
-              <p className="mb-2 text-sm font-semibold text-ink">Available colours</p>
+              <p className="mb-2 text-sm font-semibold text-ink">
+                Colour{selectedColor ? `: ${selectedColor}` : ""}
+                {colorError && (
+                  <span className="ml-2 text-xs font-normal text-danger">— please select a colour</span>
+                )}
+              </p>
               <div className="flex flex-wrap items-center gap-2.5">
                 {product.colors.map((c) =>
                   isCssColor(c) ? (
-                    <span
+                    <button
                       key={c}
+                      type="button"
                       title={c}
                       aria-label={c}
-                      className="h-8 w-8 rounded-full border border-border shadow-soft"
+                      aria-pressed={selectedColor === c}
+                      onClick={() => {
+                        setSelectedColor(c);
+                        setColorError(false);
+                      }}
+                      className={`h-8 w-8 rounded-full border-2 shadow-soft transition-transform ${
+                        selectedColor === c
+                          ? "scale-110 border-primary ring-2 ring-primaryLight"
+                          : colorError
+                          ? "border-danger"
+                          : "border-border hover:border-primary"
+                      }`}
                       style={{ backgroundColor: c }}
                     />
                   ) : (
-                    <span
+                    <button
                       key={c}
-                      className="rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-ink2"
+                      type="button"
+                      aria-pressed={selectedColor === c}
+                      onClick={() => {
+                        setSelectedColor(c);
+                        setColorError(false);
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        selectedColor === c
+                          ? "border-primary bg-primaryLight text-primary"
+                          : colorError
+                          ? "border-danger text-danger"
+                          : "border-border bg-white text-ink2 hover:border-primary"
+                      }`}
                     >
                       {c}
-                    </span>
+                    </button>
                   )
                 )}
               </div>

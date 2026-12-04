@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { HiCheck, HiOutlineSearch, HiArrowRight, HiOutlineLocationMarker, HiOutlineExternalLink } from "react-icons/hi"; // NEW: location icons
 import { ShopContext, currency } from "../context/ShopContext";
 import { getOrderById } from "../api";
+import { makeVariant, variantText } from "../lib/productMeta";
 import PinMap from "../components/PinMap"; // NEW
 
 // The admin sets these statuses on the Orders page.
@@ -193,7 +194,7 @@ const TrackOrder = () => {
               <p className="mb-1 font-display text-base font-semibold text-ink">Items</p>
               <ul className="space-y-0.5 text-stone">
                 {(order.items || []).map((it, i) => (
-                  <li key={i}>{it.quantity ?? it.qty ?? 1} × {it.name}{it.size && it.size !== "default" ? ` (${it.size})` : ""}</li>
+                  <li key={i}>{it.quantity ?? it.qty ?? 1} × {it.name}{variantText(makeVariant(it.size, it.color))}</li>
                 ))}
               </ul>
             </div>
