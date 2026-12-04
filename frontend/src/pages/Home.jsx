@@ -15,6 +15,7 @@ import ProductCard from "../components/ProductCard";
 import DynamicSections from "../components/DynamicSections";
 import ProductMarquee from "../components/ProductMarquee";
 import HeroSlider from "../components/HeroSlider"; // NEW
+import ScrollStory from "../components/ScrollStory"; // NEW
 import { cldImage, cldBgUrl } from "../lib/cloudinary";
 
 const categoryIcons = {
@@ -302,6 +303,9 @@ const Home = () => {
       )}
 
       {/* ── Custom sections created in Admin Customizer ─────────── */}
+      {/* NEW: scroll-driven walk through the collection */}
+      <ScrollStory products={featured.length >= 2 ? [...featured, ...products] : products} />
+
       <DynamicSections />
 
       {/* ── Payment strip ─────────────────────────────────────── */}
