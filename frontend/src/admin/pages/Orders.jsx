@@ -7,8 +7,9 @@ import {
   HiOutlineTruck,
   HiOutlineCash,
   HiChevronRight,
+  HiOutlineTrash, // NEW
 } from "react-icons/hi";
-import { getAllOrders, updateOrderStatus, verifyCBEPayment } from "../../api";
+import { getAllOrders, updateOrderStatus, verifyCBEPayment, deleteOrders } from "../../api"; // NEW
 import {
   PageHeader,
   StatTile,
@@ -65,6 +66,9 @@ const AdminOrders = () => {
   const [filter, setFilter] = useState("All");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState(null);
+  const [selected, setSelected] = useState([]); // NEW: ids ticked for deletion
+  const [confirmDelete, setConfirmDelete] = useState(false); // NEW
+  const [deleting, setDeleting] = useState(false); // NEW
 
   useEffect(() => {
     if (!toast) return;
@@ -108,6 +112,33 @@ const AdminOrders = () => {
     setVerifying(null);
   };
 
+  // NEW: tick / untick one order
+  const toggleOne = (id) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  // NEW: delete every ticked order (orders waiting for payment check are protected)
+  const handleDelete = async () => {
+    setDeleting(true);
+    const data = await deleteOrders(selected);
+    if (data.success) {
+      const gone = new Set(selected);
+      setOrders((prev) =>
+        prev.filter((o) => !gone.has(o.id) || o.status === "Pending Verification")
+      );
+      setSelected([]);
+      setToast({
+        type: "success",
+        message: data.skipped
+          ? `${data.message}. ${data.skipped} waiting for payment check were kept.`
+          : data.message,
+      });
+    } else {
+      setToast({ type: "error", message: data.message || "Could not delete. Please try again." });
+    }
+    setDeleting(false);
+    setConfirmDelete(false);
+  };
+
   const stats = useMemo(() => {
     const valid = orders.filter((o) => o.status !== "Payment Rejected");
     return {
@@ -135,6 +166,18 @@ const AdminOrders = () => {
       return hay.includes(term);
     });
   }, [orders, filter, q]);
+
+  // NEW: select-all works on the orders you can currently see (after filter / search)
+  const allShownSelected = filtered.length > 0 && filtered.every((o) => selected.includes(o.id));
+  const toggleAllShown = () =>
+    setSelected(allShownSelected ? [] : filtered.map((o) => o.id));
+
+  // NEW: quick helper — tick every shown order older than N days
+  const selectOlderThan = (days) => {
+    if (!days) return;
+    const cutoff = Date.now() - Number(days) * 24 * 60 * 60 * 1000;
+    setSelected(filtered.filter((o) => Number(o.date) < cutoff).map((o) => o.id));
+  };
 
   const open = orders.find((o) => o.id === openId) || null;
   const isChapa = open?.paymentMethod === "Chapa";
@@ -166,6 +209,39 @@ const AdminOrders = () => {
         <StatTile icon={HiOutlineCash} label="Revenue" value={money(stats.revenue)} />
       </div>
 
+      {/* NEW: clean-up bar */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <select
+          value=""
+          onChange={(e) => selectOlderThan(e.target.value)}
+          className="yuna-input !w-auto !rounded-lg !py-1.5 text-xs font-medium"
+        >
+          <option value="">Select old orders…</option>
+          <option value="7">Older than 7 days</option>
+          <option value="30">Older than 30 days</option>
+          <option value="90">Older than 90 days</option>
+          <option value="365">Older than 1 year</option>
+        </select>
+        {selected.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="flex items-center gap-1.5 rounded-lg bg-danger px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              <HiOutlineTrash size={14} /> Delete selected ({selected.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelected([])}
+              className="text-xs font-semibold text-stone hover:text-ink"
+            >
+              Clear selection
+            </button>
+          </>
+        )}
+      </div>
+
       <div className="mb-4 flex flex-wrap gap-2">
         {FILTERS.filter((f) => f === "All" || counts[f]).map((f) => (
           <button
@@ -194,6 +270,15 @@ const AdminOrders = () => {
           <table className="w-full min-w-[760px]">
             <thead>
               <tr>
+                <th className="adm-th w-10">
+                  <input
+                    type="checkbox"
+                    checked={allShownSelected}
+                    onChange={toggleAllShown}
+                    aria-label="Select all shown orders"
+                    className="h-4 w-4 accent-[#d6618a]"
+                  />
+                </th>
                 <th className="adm-th">Order</th>
                 <th className="adm-th">Customer</th>
                 <th className="adm-th">Payment</th>
@@ -209,6 +294,15 @@ const AdminOrders = () => {
                   onClick={() => setOpenId(o.id)}
                   className="cursor-pointer hover:bg-blush/60"
                 >
+                  <td className="adm-td w-10" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(o.id)}
+                      onChange={() => toggleOne(o.id)}
+                      aria-label={`Select order ${shortId(o.id)}`}
+                      className="h-4 w-4 accent-[#d6618a]"
+                    />
+                  </td>
                   <td className="adm-td">
                     <div className="flex items-center gap-3">
                       {Array.isArray(o.items) && o.items[0]?.image ? (
@@ -245,6 +339,39 @@ const AdminOrders = () => {
           </table>
         </div>
       )}
+
+      {/* NEW: delete confirmation */}
+      <Modal
+        open={confirmDelete}
+        onClose={() => !deleting && setConfirmDelete(false)}
+        title="Delete orders?"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(false)}
+              disabled={deleting}
+              className="btn-outline-rose !px-4 !py-2 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="rounded-lg bg-danger px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {deleting ? "Deleting…" : `Delete ${selected.length} order${selected.length === 1 ? "" : "s"}`}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink2">
+          You are about to permanently delete <b>{selected.length}</b> order{selected.length === 1 ? "" : "s"}.
+          This cannot be undone, and the revenue and order totals will go down. Orders still waiting for a
+          payment check are kept.
+        </p>
+      </Modal>
 
       <Modal open={!!open} onClose={() => setOpenId(null)} title={open ? `Order ${shortId(open.id)}` : ""} wide>
         {open && (
