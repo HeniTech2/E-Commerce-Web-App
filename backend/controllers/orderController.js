@@ -497,6 +497,31 @@ const updateStatus = async (req, res) => {
   }
 };
 
+// Admin: permanently delete old orders (history clean-up).
+// Orders that still wait for a CBE payment check are skipped so no payment is lost by mistake.
+const deleteOrders = async (req, res) => {
+  try {
+    const { orderIds } = req.body;
+    if (!Array.isArray(orderIds) || orderIds.length === 0 || orderIds.length > 500) {
+      return fail(res, 400, "Choose between 1 and 500 orders to delete");
+    }
+    const ids = orderIds.filter((id) => typeof id === "string" && id);
+
+    const result = await prisma.order.deleteMany({
+      where: { id: { in: ids }, status: { not: "Pending Verification" } },
+    });
+
+    res.json({
+      success: true,
+      deleted: result.count,
+      skipped: ids.length - result.count,
+      message: `${result.count} order${result.count === 1 ? "" : "s"} deleted`,
+    });
+  } catch (error) {
+    handleError(res, error, "deleteOrders");
+  }
+};
+
 export {
   placeOrder,
   placeOrderCBE,
@@ -507,4 +532,5 @@ export {
   userOrders,
   singleOrder,
   updateStatus,
+  deleteOrders, // NEW
 };

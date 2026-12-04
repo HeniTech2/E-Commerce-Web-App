@@ -103,6 +103,10 @@ export const getAllOrders = () =>
 export const updateOrderStatus = (orderId, status) =>
   api("/api/order/status", { method: "POST", body: JSON.stringify({ orderId, status }) });
 
+// NEW: admin — permanently delete old orders
+export const deleteOrders = (orderIds) =>
+  api("/api/order/delete", { method: "POST", body: JSON.stringify({ orderIds }) });
+
 // Profile
 export const updateProfile = (name, email) =>
   api("/api/user/profile", { method: "POST", body: JSON.stringify({ name, email }) });
