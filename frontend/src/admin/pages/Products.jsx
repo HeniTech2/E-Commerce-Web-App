@@ -57,6 +57,7 @@ const emptyForm = {
   colorsText: "",
   brand: "",
   oldPrice: "",
+  model3d: "", // NEW
   bestseller: false,
   stock: "99",
 };
@@ -127,6 +128,7 @@ const AdminProducts = () => {
       colorsText: (p.colors || []).join(", "),
       brand: p.brand || "",
       oldPrice: p.oldPrice ? String(p.oldPrice) : "",
+      model3d: p.model3d || "", // NEW
       bestseller: p.bestseller || false,
       stock: String(p.stock ?? 99),
     });
@@ -174,6 +176,7 @@ const AdminProducts = () => {
       fd.append("colors", JSON.stringify(parseCsv(form.colorsText)));
       fd.append("brand", form.brand || "");
       fd.append("oldPrice", form.oldPrice || "");
+      fd.append("model3d", form.model3d.trim()); // NEW
       fd.append("bestseller", form.bestseller ? "true" : "false");
       fd.append("stock", form.stock || "99");
       if (images.image1) fd.append("image1", images.image1);
@@ -438,6 +441,16 @@ const AdminProducts = () => {
               />
             </Field>
           </div>
+
+          {/* NEW: optional 3D model */}
+          <Field label="3D model link (optional)" hint="https link to a .glb file. The product page then shows a 3D view button.">
+            <input
+              value={form.model3d}
+              onChange={(e) => setForm({ ...form, model3d: e.target.value })}
+              placeholder="https://.../product.glb"
+              className="yuna-input"
+            />
+          </Field>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Sizes" hint="Comma separated, e.g. S, M, L">

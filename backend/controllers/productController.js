@@ -19,6 +19,20 @@ const parseList = (value) => {
     }
 };
 
+// A 3D model link must be an https link to a .glb or .gltf file.
+// Anything else is stored as null (no 3D button on the product page).
+const cleanModelUrl = (value) => {
+    const url = String(value ?? "").trim();
+    if (!url || url.length > 600) return null;
+    try {
+        const u = new URL(url);
+        if (u.protocol !== "https:") return null;
+        return /\.(glb|gltf)$/i.test(u.pathname) ? url : null;
+    } catch {
+        return null;
+    }
+};
+
 // Empty / invalid -> null (no discount shown)
 const parseOldPrice = (value) => {
     const n = Number(value);
@@ -41,7 +55,8 @@ const addProduct = async (req, res) => {
             stock,
             colors,
             brand,
-            oldPrice
+            oldPrice,
+            model3d
         } = req.body;
 
 
@@ -97,6 +112,8 @@ const addProduct = async (req, res) => {
 
                 video: videoUrl,
 
+                model3d: cleanModelUrl(model3d),
+
                 stock:
                     stock !== undefined
                         ? Number(stock)
@@ -146,7 +163,8 @@ const updateProduct = async (req, res) => {
             colors,
             brand,
             oldPrice,
-            clearVideo
+            clearVideo,
+            model3d
         } = req.body;
 
 
@@ -202,6 +220,10 @@ const updateProduct = async (req, res) => {
 
         if (clearVideo === "true")
             data.video = null;
+
+
+        if (model3d !== undefined)
+            data.model3d = cleanModelUrl(model3d);
 
 
 

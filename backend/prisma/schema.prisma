@@ -30,6 +30,7 @@ model Product {
   price       Float
   image       String[]
   video       String?
+  model3d     String?
   category    String
   subCategory String
   sizes       String[]
