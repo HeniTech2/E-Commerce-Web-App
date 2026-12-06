@@ -2,14 +2,16 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState } from "react
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { cldImage } from "../../lib/cloudinary";
 
 /* ───────────────────────── helpers ───────────────────────── */
 
-// Loads the product photo as a texture. If the image can't load (CORS, offline),
-// it returns null and the item simply uses its plain colour. It never crashes the scene.
+// Loads the product photo as a texture. Cloudinary photos are resized first (faster, and
+// Cloudinary allows WebGL access). If the image can't load (no CORS, offline, missing),
+// it returns { tex: null, failed: true } so the caller can show a fallback. It never crashes the scene.
 // crop = zoom into the middle of the photo so the fabric pattern fills the garment.
 function useSafeTexture(url, crop = false) {
-  const [tex, setTex] = useState(null);
+  const [state, setState] = useState({ url: null, tex: null, failed: false });
 
   useEffect(() => {
     if (!url) return undefined;
@@ -18,7 +20,7 @@ function useSafeTexture(url, crop = false) {
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin("anonymous");
     loader.load(
-      url,
+      cldImage(url, { w: 800 }),
       (t) => {
         if (!alive) {
           t.dispose();
@@ -31,10 +33,13 @@ function useSafeTexture(url, crop = false) {
           t.offset.set(0.3, 0.3);
         }
         loaded = t;
-        setTex(t);
+        setState({ url, tex: t, failed: false });
       },
       undefined,
-      () => alive && setTex(null)
+      () => {
+        console.warn("Fitting room: product image could not be used as a 3D texture:", url);
+        if (alive) setState({ url, tex: null, failed: true });
+      }
     );
     return () => {
       alive = false;
@@ -42,7 +47,51 @@ function useSafeTexture(url, crop = false) {
     };
   }, [url, crop]);
 
-  return url ? tex : null;
+  // ignore a result that belongs to a previous image
+  if (!url) return { tex: null, failed: true };
+  if (state.url !== url) return { tex: null, failed: false };
+  return { tex: state.tex, failed: state.failed };
+}
+
+// Drawn card (name on a soft pink gradient). Used when a product has no usable photo,
+// so the display frame is never an empty white box.
+function useNameTexture(label) {
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 640;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 640);
+    grad.addColorStop(0, "#fdeef5");
+    grad.addColorStop(1, "#f3c4d9");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 640);
+    g.fillStyle = "#be185d";
+    g.textAlign = "center";
+    g.font = "700 40px sans-serif";
+    g.fillText("YUNA", 256, 120);
+    g.fillStyle = "#1c1917";
+    g.font = "600 38px sans-serif";
+    const words = String(label || "").split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = "";
+    words.forEach((w) => {
+      const test = line ? `${line} ${w}` : w;
+      if (g.measureText(test).width > 420 && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    });
+    if (line) lines.push(line);
+    lines.slice(0, 4).forEach((l, i) => g.fillText(l, 256, 300 + i * 52));
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, [label]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  return tex;
 }
 
 class Boundary extends Component {
@@ -121,7 +170,7 @@ const DRESS_PROFILE = [
 ].map(([r, y]) => new THREE.Vector2(r, y));
 
 function Dress({ image }) {
-  const tex = useSafeTexture(image, true);
+  const { tex } = useSafeTexture(image, true);
   return (
     <group>
       {/* rotated so the texture seam is at the back */}
@@ -144,7 +193,7 @@ function Dress({ image }) {
 }
 
 function Shawl({ image }) {
-  const tex = useSafeTexture(image, true);
+  const { tex } = useSafeTexture(image, true);
   return (
     <mesh position={[0, 1.23, 0]}>
       {/* open at the front so it drapes like a gabi */}
@@ -239,8 +288,11 @@ function Bag() {
 }
 
 // Items that can't be worn (coffee sets, home decor) stand on a pedestal beside the model.
-function Display({ image }) {
-  const tex = useSafeTexture(image, false);
+function Display({ image, name }) {
+  const { tex: photo, failed } = useSafeTexture(image, false);
+  const nameTex = useNameTexture(name);
+  // photo when it loads; name card when it can't (or there is no photo); cream while loading
+  const tex = photo || (failed ? nameTex : null);
   const ref = useRef();
   useFrame(({ clock }) => {
     if (ref.current) ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.6) * 0.45;
@@ -264,7 +316,7 @@ function Display({ image }) {
   );
 }
 
-function BuiltIn({ slot, image }) {
+function BuiltIn({ slot, image, name }) {
   switch (slot) {
     case "dress": return <Dress image={image} />;
     case "shawl": return <Shawl image={image} />;
@@ -272,7 +324,7 @@ function BuiltIn({ slot, image }) {
     case "earrings": return <Earrings />;
     case "wrist": return <Bracelet />;
     case "bag": return <Bag />;
-    default: return <Display image={image} />;
+    default: return <Display image={image} name={name} />;
   }
 }
 
@@ -280,7 +332,7 @@ function BuiltIn({ slot, image }) {
 
 export default function Garment({ product, slot, reduceMotion, displayX }) {
   const image = (Array.isArray(product.image) ? product.image : [product.image]).filter(Boolean)[0];
-  const builtIn = <BuiltIn slot={slot} image={image} />;
+  const builtIn = <BuiltIn slot={slot} image={image} name={product.name} />;
 
   const body = product.model3d ? (
     <Boundary fallback={builtIn}>
