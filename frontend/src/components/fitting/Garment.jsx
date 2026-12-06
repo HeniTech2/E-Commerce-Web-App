@@ -169,6 +169,9 @@ const DRESS_PROFILE = [
   [0.185, 1.05], [0.235, 0.75], [0.29, 0.42], [0.33, 0.12],
 ].map(([r, y]) => new THREE.Vector2(r, y));
 
+// NOTE: the material gets a different key once the texture exists. three.js only compiles
+// the texture shader when a material is created with a map, so without the key a photo that
+// arrives later is loaded but never drawn (the item stays plain white).
 function Dress({ image }) {
   const { tex } = useSafeTexture(image, true);
   return (
@@ -177,6 +180,7 @@ function Dress({ image }) {
       <mesh rotation={[0, Math.PI, 0]}>
         <latheGeometry args={[DRESS_PROFILE, 56]} />
         <meshStandardMaterial
+          key={tex ? "textured" : "plain"}
           map={tex}
           color={tex ? "#ffffff" : "#f3ece2"}
           roughness={0.85}
@@ -199,6 +203,7 @@ function Shawl({ image }) {
       {/* open at the front so it drapes like a gabi */}
       <cylinderGeometry args={[0.305, 0.345, 0.62, 48, 1, true, 0.6, Math.PI * 2 - 1.2]} />
       <meshStandardMaterial
+        key={tex ? "textured" : "plain"}
         map={tex}
         color={tex ? "#ffffff" : "#efe6d8"}
         roughness={0.95}
@@ -309,7 +314,7 @@ function Display({ image, name }) {
         </RoundedBox>
         <mesh position={[0, 0, 0.0135]}>
           <planeGeometry args={[0.6, 0.75]} />
-          <meshBasicMaterial map={tex} color={tex ? "#ffffff" : "#f3ece2"} toneMapped={false} />
+          <meshBasicMaterial key={tex ? "textured" : "plain"} map={tex} color={tex ? "#ffffff" : "#f3ece2"} toneMapped={false} />
         </mesh>
       </group>
     </group>
