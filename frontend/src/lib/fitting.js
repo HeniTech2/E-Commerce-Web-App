@@ -30,7 +30,7 @@ export function getFitSpec(product) {
     return "necklace";
   }
   if (cat === "leather") {
-    return has(text, ["bag", "purse", "satchel", "messenger", "tote"]) ? "bag" : "display";
+    return "bag";
   }
   // coffee sets, home decor and anything else can't be worn: shown on a pedestal beside the model
   return "display";
