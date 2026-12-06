@@ -3,6 +3,16 @@ import { useFrame } from "@react-three/fiber";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { cldImage } from "../../lib/cloudinary";
+import {
+  buildDressGeometry,
+  buildShawlGeometry,
+  buildSleeveGeometry,
+  dressZ,
+  kemisPalette,
+  makeKemisTexture,
+  makeShawlTexture,
+  makeSleeveTexture,
+} from "../../lib/kemis";
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -233,78 +243,80 @@ function GlbItem({ url, slot }) {
 
 /* ───────────── built-in shapes (used until a product has a .glb) ───────────── */
 
-// Habesha kemis: fitted bodice, flared skirt, long sleeves. The shape is slightly flattened
-// front-to-back (z) so it follows the mannequin's body instead of floating around it.
-const DRESS_PROFILE = [
-  [0.09, 1.57], [0.17, 1.53], [0.215, 1.49], [0.19, 1.4],
-  [0.16, 1.28], [0.185, 1.1], [0.225, 0.9], [0.25, 0.7],
-  [0.29, 0.45], [0.33, 0.12],
-].map(([r, y]) => new THREE.Vector2(r, y));
-const DRESS_DEPTH = 0.8;
+// Habesha kemis: cotton dress that follows the body of the mannequin, with the woven
+// "tilet" borders (neckline, chest panel, sleeve cuffs and hem). The shape and the fabric
+// pattern are made in lib/kemis.js. The cloth colour is read from the product photo.
+function useDisposable(thing) {
+  useEffect(() => () => thing && thing.dispose && thing.dispose(), [thing]);
+  return thing;
+}
 
 function Dress({ image }) {
-  const fabric = useFabricColor(image) || "#f3ece2";
+  const fabric = useFabricColor(image);
+  const pal = useMemo(() => kemisPalette(fabric), [fabric]);
+  const body = useDisposable(useMemo(() => buildDressGeometry(), []));
+  const sleeveL = useDisposable(useMemo(() => buildSleeveGeometry(1), []));
+  const sleeveR = useDisposable(useMemo(() => buildSleeveGeometry(-1), []));
+  const bodyTex = useDisposable(useMemo(() => makeKemisTexture(pal), [pal]));
+  const sleeveTex = useDisposable(useMemo(() => makeSleeveTexture(pal), [pal]));
   return (
     <group>
-      <group scale={[1, 1, DRESS_DEPTH]}>
-        <mesh>
-          <latheGeometry args={[DRESS_PROFILE, 56]} />
-          <meshStandardMaterial color={fabric} roughness={0.85} side={THREE.DoubleSide} />
+      <mesh geometry={body}>
+        <meshStandardMaterial map={bodyTex} roughness={0.92} side={THREE.DoubleSide} />
+      </mesh>
+      {[sleeveL, sleeveR].map((geo, i) => (
+        <mesh key={i} geometry={geo}>
+          <meshStandardMaterial map={sleeveTex} roughness={0.92} side={THREE.DoubleSide} />
         </mesh>
-        {/* tilet (coloured border) at the hem, a signature of habesha kemis */}
-        <mesh position={[0, 0.135, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.332, 0.013, 10, 72]} />
-          <meshStandardMaterial color="#db2777" roughness={0.6} />
-        </mesh>
-      </group>
-      {/* shoulders + long sleeves with a coloured cuff */}
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[s * 0.235, 1.49, 0]}>
-            <sphereGeometry args={[0.07, 20, 20]} />
-            <meshStandardMaterial color={fabric} roughness={0.85} />
-          </mesh>
-          <mesh position={[s * 0.25, 1.2, 0]} rotation={[0, 0, s * 0.05]}>
-            <cylinderGeometry args={[0.062, 0.058, 0.6, 24, 1, true]} />
-            <meshStandardMaterial color={fabric} roughness={0.85} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh position={[s * 0.2565, 0.905, 0]} rotation={[Math.PI / 2, 0, s * 0.05]}>
-            <torusGeometry args={[0.058, 0.009, 10, 32]} />
-            <meshStandardMaterial color="#db2777" roughness={0.6} />
-          </mesh>
-        </group>
       ))}
     </group>
   );
 }
 
+// Netela / gabi: thin white cotton wrap over the shoulders, open at the front, with a tilet border
 function Shawl({ image }) {
-  const fabric = useFabricColor(image) || "#efe6d8";
+  const fabric = useFabricColor(image);
+  const pal = useMemo(() => kemisPalette(fabric), [fabric]);
+  const geo = useDisposable(useMemo(() => buildShawlGeometry(), []));
+  const tex = useDisposable(useMemo(() => makeShawlTexture(pal), [pal]));
   return (
-    <mesh position={[0, 1.23, 0]} scale={[1, 1, DRESS_DEPTH + 0.1]}>
-      {/* open at the front so it drapes like a gabi */}
-      <cylinderGeometry args={[0.305, 0.345, 0.62, 48, 1, true, 0.6, Math.PI * 2 - 1.2]} />
-      <meshStandardMaterial color={fabric} roughness={0.95} side={THREE.DoubleSide} />
+    <mesh geometry={geo}>
+      <meshStandardMaterial map={tex} roughness={0.95} side={THREE.DoubleSide} />
     </mesh>
   );
 }
 
-const NECKLACE_POINTS = [
-  [0, 1.44, 0.125], [0.06, 1.47, 0.11], [0.095, 1.52, 0.06], [0.1, 1.55, -0.01],
-  [0.07, 1.565, -0.08], [0, 1.57, -0.1], [-0.07, 1.565, -0.08], [-0.1, 1.55, -0.01],
-  [-0.095, 1.52, 0.06], [-0.06, 1.47, 0.11],
-].map(([x, y, z]) => new THREE.Vector3(x, y, z));
-
+// Chain that rests on the cloth: it hangs from the sides of the neck in a U and
+// dips onto the chest at the front
+const NECK_Y = 1.572;
+const DIP = 0.115;
 function Necklace() {
-  const curve = useMemo(() => new THREE.CatmullRomCurve3(NECKLACE_POINTS, true), []);
+  const curve = useMemo(() => {
+    const pts = [];
+    const N = 32;
+    for (let k = 0; k < N; k++) {
+      const th = (k / N) * Math.PI * 2;
+      const front = Math.max(0, Math.cos(th)) ** 2;
+      const x = 0.088 * Math.sin(th);
+      const y = NECK_Y - DIP * front;
+      const side = Math.cos(th) >= 0 ? 1 : -1;
+      const z = dressZ(y, x, side) + side * 0.006;
+      pts.push(new THREE.Vector3(x, y, z));
+    }
+    return new THREE.CatmullRomCurve3(pts, true);
+  }, []);
+  const pendant = useMemo(() => {
+    const y = NECK_Y - DIP;
+    return [0, y - 0.02, dressZ(y, 0, 1) + 0.012];
+  }, []);
   return (
     <group>
       <mesh>
-        <tubeGeometry args={[curve, 80, 0.005, 8, true]} />
+        <tubeGeometry args={[curve, 120, 0.0045, 8, true]} />
         <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.22} />
       </mesh>
       {/* pendant */}
-      <mesh position={[0, 1.415, 0.128]}>
+      <mesh position={pendant}>
         <octahedronGeometry args={[0.02, 0]} />
         <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.2} />
       </mesh>
@@ -312,20 +324,21 @@ function Necklace() {
   );
 }
 
+// Earrings hang from the sides of the head (the model has no ears)
 function Earrings() {
   return (
     <group>
       {[-1, 1].map((s) => (
-        <group key={s} position={[s * 0.108, 1.72, 0]}>
+        <group key={s} position={[s * 0.088, 1.7, -0.005]}>
           <mesh>
             <sphereGeometry args={[0.011, 16, 16]} />
             <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.2} />
           </mesh>
-          <mesh position={[0, -0.03, 0]}>
+          <mesh position={[s * 0.004, -0.03, 0]}>
             <cylinderGeometry args={[0.002, 0.002, 0.045, 8]} />
             <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.2} />
           </mesh>
-          <mesh position={[0, -0.065, 0]} scale={[1, 1.5, 1]}>
+          <mesh position={[s * 0.004, -0.065, 0]} scale={[1, 1.5, 1]}>
             <sphereGeometry args={[0.014, 16, 16]} />
             <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.2} />
           </mesh>
@@ -335,33 +348,51 @@ function Earrings() {
   );
 }
 
+// Bangles on the bare wrists, just below the sleeve cuffs
 function Bracelet() {
   return (
     <group>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 0.25, 0.97, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.052, 0.007, 10, 40]} />
-          <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.22} />
-        </mesh>
+        <group key={s}>
+          {[0, 0.016].map((dy) => (
+            <mesh key={dy} position={[s * 0.222, 0.835 - dy, 0.015]} rotation={[Math.PI / 2, 0, 0]} scale={[0.85, 1.15, 1]}>
+              <torusGeometry args={[0.033, 0.0065, 10, 40]} />
+              <meshStandardMaterial color="#e6e9ee" metalness={0.95} roughness={0.22} />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   );
 }
 
+// Handbag carried in the model's left hand (+x), hanging outside the skirt
 function Bag() {
+  const handle = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.275, 0.745, 0.0),
+        new THREE.Vector3(0.245, 0.79, 0.0),
+        new THREE.Vector3(0.222, 0.83, 0.0),
+        new THREE.Vector3(0.262, 0.865, 0.0),
+        new THREE.Vector3(0.322, 0.84, 0.0),
+        new THREE.Vector3(0.355, 0.78, 0.0),
+        new THREE.Vector3(0.355, 0.745, 0.0),
+      ]),
+    []
+  );
   return (
-    <group position={[0.3, 0, 0.03]}>
-      <RoundedBox args={[0.27, 0.2, 0.1]} radius={0.025} smoothness={4} position={[0, 0.76, 0]}>
+    <group>
+      <RoundedBox args={[0.2, 0.17, 0.09]} radius={0.022} smoothness={4} position={[0.315, 0.665, 0]}>
         <meshStandardMaterial color="#7c4a2d" roughness={0.55} />
       </RoundedBox>
-      {/* strap reaching up to the hand */}
-      <mesh position={[0, 0.86, 0]}>
-        <torusGeometry args={[0.07, 0.009, 10, 28, Math.PI]} />
+      <mesh>
+        <tubeGeometry args={[handle, 48, 0.008, 8, false]} />
         <meshStandardMaterial color="#6a3d24" roughness={0.6} />
       </mesh>
       {/* brass clasp */}
-      <mesh position={[0, 0.8, 0.052]}>
-        <boxGeometry args={[0.04, 0.025, 0.008]} />
+      <mesh position={[0.315, 0.725, 0.047]}>
+        <boxGeometry args={[0.04, 0.022, 0.008]} />
         <meshStandardMaterial color="#d4a017" metalness={0.9} roughness={0.3} />
       </mesh>
     </group>
