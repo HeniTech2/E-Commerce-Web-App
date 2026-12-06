@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { makeVariant, variantText } from "../../lib/productMeta";
 import {
   HiOutlineClipboardCopy,
   HiCheck,
@@ -475,7 +476,10 @@ const AdminOrders = () => {
                 {open.items.map((it, idx) => (
                   <li key={idx} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                     {it.image && <img src={it.image} alt={it.name} className="h-12 w-10 rounded-lg object-cover" />}
-                    <span className="flex-1 text-ink">{it.name}</span>
+                    <span className="flex-1 text-ink">
+                      {it.name}
+                      <span className="text-xs text-stone">{variantText(makeVariant(it.size, it.color), "Size ")}</span>
+                    </span>
                     <span className="text-xs text-stone">× {it.quantity}</span>
                   </li>
                 ))}
