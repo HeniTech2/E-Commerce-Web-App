@@ -13,6 +13,7 @@ import {
 } from "react-icons/hi";
 import { ShopContext, currency } from "../context/ShopContext";
 import { cldImage } from "../lib/cloudinary";
+import { makeVariant, variantText } from "../lib/productMeta";
 
 // The order statuses your admin panel can set (admin/pages/Orders.jsx).
 const TRACK_STEPS = ["Order Placed", "Packing", "Shipped", "Out for delivery", "Delivered"];
@@ -106,7 +107,7 @@ const OrderCard = ({ o }) => {
           skipped += 1;
           continue;
         }
-        const size = it.size || "default";
+        const size = makeVariant(it.size, it.color);
         const qty = Number(it.quantity || it.qty || 1);
         const current = cart?.[id]?.[size] || 0;
         await updateQty(id, size, Math.min(current + qty, product.stock));
@@ -190,7 +191,7 @@ const OrderCard = ({ o }) => {
                     </p>
                     <p className="text-xs text-stone">
                       Qty {qty}
-                      {it.size && it.size !== "default" ? ` · Size ${it.size}` : ""}
+                      {variantText(makeVariant(it.size, it.color), "Size ")}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-primary">
